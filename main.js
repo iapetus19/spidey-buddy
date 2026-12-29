@@ -55,6 +55,9 @@ let pendingBootWelcome = null;
 let dragProc = null;
 let dragReleaseTimer = null;
 let syncDisplayTimer = null;
+let fullscreenDisplays = new Set();
+let fullscreenAllDisplays = false;
+let isFullscreenHidden = false;
 
 let lastInteractive = false;
 let lastStateJson = '';
@@ -568,6 +571,34 @@ function setDragState(active, kind = 'file') {
   }
 }
 
+function isTargetDisplayFullscreen() {
+  if (fullscreenAllDisplays) return true;
+  const { display } = resolveTargetDisplay();
+  return fullscreenDisplays.has(display.id);
+}
+
+function syncFullscreenVisibility() {
+  if (shuttingDown || isHibernated || !win || win.isDestroyed()) return;
+  const shouldHide = isTargetDisplayFullscreen();
+  if (shouldHide && !isFullscreenHidden) {
+    isFullscreenHidden = true;
+    if (state.aiOpen) closeQwenBar();
+    closePanels();
+    setInteractive(false);
+    win.hide();
+  } else if (!shouldHide && isFullscreenHidden) {
+    isFullscreenHidden = false;
+    applyOverlayFlags();
+    win.showInactive();
+  }
+}
+
+function updateFullscreenState(displays, allDisplays) {
+  fullscreenDisplays = new Set(Array.isArray(displays) ? displays.map(Number) : []);
+  fullscreenAllDisplays = Boolean(allDisplays);
+  syncFullscreenVisibility();
+}
+
 async function startDragWatcher() {
   if (process.platform !== 'darwin' || config.shelf?.dragWatchEnabled === false) return;
   const src = path.join(__dirname, 'helpers', 'drag-watch.swift');
@@ -585,7 +616,11 @@ async function startDragWatcher() {
       if (!line.trim()) continue;
       try {
         const msg = JSON.parse(line);
-        setDragState(Boolean(msg.dragging), msg.kind || 'file');
+        if (msg.type === 'fullscreen') {
+          updateFullscreenState(msg.displays, msg.allDisplays);
+        } else {
+          setDragState(Boolean(msg.dragging), msg.kind || 'file');
+        }
       } catch {}
     }
   });
@@ -657,9 +692,9 @@ function clearTimers() {
 
 function applyOverlayFlags() {
   if (!win || win.isDestroyed()) return;
-  win.setAlwaysOnTop(true, 'screen-saver');
+  win.setAlwaysOnTop(true, 'status', 1);
   win.setVisibleOnAllWorkspaces(true, {
-    visibleOnFullScreen: true,
+    visibleOnFullScreen: false,
     skipTransformProcessType: true,
   });
   if (!state.aiOpen && !state.grabbed) {
@@ -675,6 +710,7 @@ async function syncDisplay() {
   win.setBounds(metrics.bounds);
   sendToRenderer('buddy:metrics', metrics);
   pushState(true);
+  syncFullscreenVisibility();
 }
 
 function scheduleSyncDisplay(resetToPrimary = false) {
@@ -709,7 +745,6 @@ function createWindow(metrics) {
     y: metrics.bounds.y,
     width: metrics.bounds.width,
     height: metrics.bounds.height,
-    type: process.platform === 'darwin' ? 'panel' : undefined,
     title: '',
     frame: false,
     transparent: true,
@@ -1150,7 +1185,7 @@ function setupBusHandlers() {
 function startCursorLoop() {
   clearInterval(cursorInterval);
   cursorInterval = setInterval(() => {
-    if (!win || win.isDestroyed()) return;
+    if (!win || win.isDestroyed() || isFullscreenHidden) return;
     if (
       !state.pomo.active &&
       !state.dragActive &&
@@ -1199,6 +1234,7 @@ function hibernateForSleep(reason = 'sleep') {
   sessionStore?.markSleep(reason);
   if (isHibernated) return;
   isHibernated = true;
+  isFullscreenHidden = false;
   closePanels();
   clearInterval(cursorInterval);
   clearInterval(statusInterval);
@@ -1226,7 +1262,13 @@ async function wakeFromSleep(reason = 'wake') {
 
   await syncDisplay();
   if (win && !win.isDestroyed()) {
-    win.showInactive();
+    if (isTargetDisplayFullscreen()) {
+      isFullscreenHidden = true;
+      win.hide();
+    } else {
+      isFullscreenHidden = false;
+      win.showInactive();
+    }
   }
   sessionStore?.markActive();
 
