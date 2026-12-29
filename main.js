@@ -58,6 +58,10 @@ let syncDisplayTimer = null;
 let fullscreenDisplays = new Set();
 let fullscreenAllDisplays = false;
 let isFullscreenHidden = false;
+let webSaverActive = false;
+let webSaverPoll = null;
+let webSaverCooldownUntil = 0;
+let webSaverExprTimer = null;
 
 let lastInteractive = false;
 let lastStateJson = '';
@@ -430,6 +434,7 @@ function getPublicState() {
   const waitingAgent = state.agents.some((a) => a.status === 'waiting');
   const thinkingAgent = state.aiBusy || state.agents.some((a) => a.status === 'thinking');
   const asleep =
+    !webSaverActive &&
     !state.pomo.active &&
     !state.dragActive &&
     !state.aiOpen &&
@@ -453,6 +458,8 @@ function getPublicState() {
   } else if (venomMode) {
     expression = 'venom';
   } else if (breakMode) {
+    expression = 'happy';
+  } else if (webSaverActive) {
     expression = 'happy';
   } else if (state.vitals.memoryPressure >= 2) {
     expression = 'sweat';
@@ -581,6 +588,7 @@ function syncFullscreenVisibility() {
   if (shuttingDown || isHibernated || !win || win.isDestroyed()) return;
   const shouldHide = isTargetDisplayFullscreen();
   if (shouldHide && !isFullscreenHidden) {
+    stopWebSaver(false);
     isFullscreenHidden = true;
     if (state.aiOpen) closeQwenBar();
     closePanels();
@@ -741,6 +749,7 @@ async function hopDisplay(target = 'next') {
 
 function createWindow(metrics) {
   win = new BrowserWindow({
+    visualEffectState: "active",
     x: metrics.bounds.x,
     y: metrics.bounds.y,
     width: metrics.bounds.width,
@@ -1154,6 +1163,9 @@ function setupBusHandlers() {
       setDragState(Boolean(payload.active), payload.kind || 'file');
     } else if (payload.type === 'clipboard' && typeof payload.action === 'string') {
       bus.emit('clipboard:action', { action: payload.action });
+    } else if (payload.type === 'web-saver') {
+      if (payload.action === 'stop') stopWebSaver(false);
+      else startWebSaver(true);
     } else if (payload.type === 'quit') {
       quitCleanly();
     } else if (payload.type === 'preset') {
@@ -1204,10 +1216,100 @@ function startCursorLoop() {
   }, 33);
 }
 
+const INNOCENT_WHISTLE_LINES = [
+  '♪ *whistles innocently* ♪',
+  'Web? What web?! ♪',
+  'Wasn’t me… just checking the ceiling!',
+  '♪ Nothing to see here… ♪',
+  'Just dusting for bugs… ♪',
+];
+
+function canAutoStartWebSaver() {
+  if (webSaverActive || shuttingDown || isHibernated || isFullscreenHidden) return false;
+  if (Date.now() < webSaverCooldownUntil) return false;
+  if (state.pomo.active || state.aiOpen || state.grabbed || state.dragActive) return false;
+  if (state.agents.some((a) => a.status === 'waiting')) return false;
+  const threshold = Number(config.timers?.webSaverAfterSeconds ?? 300);
+  if (!Number.isFinite(threshold) || threshold <= 0) return false;
+  return powerMonitor.getSystemIdleTime() >= threshold;
+}
+
+function startWebSaver(manual = false) {
+  if (webSaverActive || shuttingDown || isHibernated || isFullscreenHidden) return;
+  webSaverActive = true;
+  clearTimeout(webSaverExprTimer);
+  if (process.platform === "darwin" && win && !win.isDestroyed()) { try { win.setVibrancy("popover", { animationDuration: 550 }); } catch {} }
+  closePanels();
+  setInteractive(false);
+  sendToRenderer('buddy:event', { type: 'web-saver', phase: 'start' });
+  pushState(true);
+
+  const armAt = Date.now() + (manual ? 1500 : 300);
+  let armed = false;
+  let startCursor = screen.getCursorScreenPoint();
+  let peakIdle = manual ? 0 : powerMonitor.getSystemIdleTime();
+
+  clearInterval(webSaverPoll);
+  webSaverPoll = setInterval(() => {
+    if (!webSaverActive || shuttingDown || isHibernated || isFullscreenHidden) {
+      clearInterval(webSaverPoll);
+      webSaverPoll = null;
+      return;
+    }
+    const now = Date.now();
+    if (!armed) {
+      if (now < armAt) return;
+      armed = true;
+      startCursor = screen.getCursorScreenPoint();
+      peakIdle = powerMonitor.getSystemIdleTime();
+      return;
+    }
+    const pt = screen.getCursorScreenPoint();
+    const moved = Math.hypot(pt.x - startCursor.x, pt.y - startCursor.y) > 8;
+    const curIdle = powerMonitor.getSystemIdleTime();
+    if (curIdle > peakIdle) peakIdle = curIdle;
+    const inputReset = manual
+      ? peakIdle >= 1 && curIdle < peakIdle
+      : curIdle < 2 || curIdle < peakIdle;
+
+    if (moved || inputReset) {
+      stopWebSaver(true);
+    }
+  }, 90);
+}
+
+function stopWebSaver(caught = true) {
+  if (!webSaverActive) return;
+  webSaverActive = false;
+  clearInterval(webSaverPoll);
+  if (process.platform === "darwin" && win && !win.isDestroyed()) { try { win.setVibrancy(null, { animationDuration: 260 }); win.setBackgroundColor("#00000000"); } catch {} }
+  webSaverPoll = null;
+  clearTimeout(webSaverExprTimer);
+  webSaverCooldownUntil = Date.now() + 15000;
+
+  if (caught) {
+    const line = INNOCENT_WHISTLE_LINES[Math.floor(Math.random() * INNOCENT_WHISTLE_LINES.length)];
+    setTemporaryExpression('shock', 1350);
+    webSaverExprTimer = setTimeout(() => {
+      if (!shuttingDown && !webSaverActive) {
+        setTemporaryExpression('sweat', 4750);
+      }
+    }, 1250);
+    sendToRenderer('buddy:event', { type: 'web-saver', phase: 'caught', line });
+  } else {
+    sendToRenderer('buddy:event', { type: 'web-saver', phase: 'abort' });
+  }
+  pushState(true);
+}
+
 function startStatusLoop() {
   statusInterval = setInterval(() => {
     if (state.pomo.active && !state.pomo.paused && getPomoRemainingMs() <= 0) {
       transitionPomoPhase(false);
+      return;
+    }
+    if (canAutoStartWebSaver()) {
+      startWebSaver(false);
       return;
     }
     pushState();
@@ -1233,6 +1335,7 @@ function triggerWelcomeRappel(greeting, force = false) {
 function hibernateForSleep(reason = 'sleep') {
   sessionStore?.markSleep(reason);
   if (isHibernated) return;
+  stopWebSaver(false);
   isHibernated = true;
   isFullscreenHidden = false;
   closePanels();
@@ -1364,6 +1467,7 @@ function quitCleanly() {
   shuttingDown = true;
   console.log('[Main] Quit requested — shutting down cleanly.');
   try { sessionStore?.markSleep('quit'); } catch {}
+  stopWebSaver(false);
   clearTimers();
   stopDragWatcher();
   try { globalShortcut.unregisterAll(); } catch {}

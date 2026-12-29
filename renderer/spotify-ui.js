@@ -27,7 +27,7 @@
       const ry = parseFloat(radialMenuEl.style.top) || bh / 2;
       cx = Math.max(156, Math.min(bw - 156, rx));
       // Place cleanly below the 224px radial ring when near top/notch, or above it when lower.
-      topY = ry < bh * 0.48 ? ry + 124 : ry - 216;
+      topY = ry < bh * 0.48 ? ry + 152 : ry - 244;
     } else if (anchorEl) {
       const rect = anchorEl.getBoundingClientRect();
       cx = Math.max(156, Math.min(bw - 156, rect.left + rect.width / 2));

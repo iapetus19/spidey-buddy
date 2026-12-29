@@ -84,6 +84,7 @@ module.exports = {
   },
   timers: {
     napAfterSeconds: 300,
+    webSaverAfterSeconds: 300,
     focusMinutes: 25,
     breakMinutes: 5,
     flowExtendMinutes: 15,

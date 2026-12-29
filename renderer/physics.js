@@ -197,7 +197,7 @@
       this.swingData = null;
       this.zipWebFade = 0;
       this.initialized = true;
-      this.anchorEl.classList.remove('is-crawling', 'is-grabbed', 'is-airborne');
+      this.anchorEl.classList.remove('is-crawling', 'is-grabbed', 'is-airborne', 'is-web-saver');
 
       if (posture === 'hang') {
         this.cancelGreet();
@@ -230,7 +230,7 @@
       this.stopLoop();
     }
 
-    swingTo(targetX, targetY, { targetMode = 'corner', targetEdge = null, onArrive = null } = {}) {
+    swingTo(targetX, targetY, { targetMode = 'corner', targetEdge = null, duration = null, onArrive = null } = {}) {
       const resolvedEdge =
         targetEdge || (targetMode === 'hang' ? 'top' : 'bottom');
 
@@ -264,11 +264,11 @@
       const theta0 = Math.atan2(startDx, Math.max(20, startDy));
       const theta1 = Math.atan2(targetDx, Math.max(20, targetDy));
 
-      const duration = clamp(0.42 + dist / 1450, 0.44, 0.88);
+      const resolvedDuration = typeof duration === 'number' ? clamp(duration, 0.25, 2.2) : clamp(0.42 + dist / 1450, 0.44, 0.88);
 
       this.swingData = {
         elapsed: 0,
-        duration,
+        duration: resolvedDuration,
         anchorX,
         anchorY,
         r0,
@@ -291,7 +291,7 @@
       this.standArmR?.removeAttribute('transform');
       this.onFlip?.(targetX < startX);
       this.anchorEl.classList.add('is-airborne');
-      this.anchorEl.classList.remove('is-hanging', 'is-crawling', 'is-grabbed');
+      this.anchorEl.classList.remove('is-hanging', 'is-crawling', 'is-grabbed', 'is-web-saver');
 
       this.sx = 0.88;
       this.sy = 1.14;
@@ -437,7 +437,7 @@
       this.setAllFours(false);
       this.resetStandLimbs();
       this.hideWeb();
-      this.anchorEl.classList.remove('is-hanging', 'is-crawling', 'is-airborne');
+      this.anchorEl.classList.remove('is-hanging', 'is-crawling', 'is-airborne', 'is-web-saver');
       this.anchorEl.classList.add('is-grabbed');
       this.startLoop();
     }
@@ -495,6 +495,42 @@
       if (edge === 'right') return { x: f.rightX, y: cy };
       if (edge === 'left') return { x: f.leftX, y: cy };
       return { x: cx, y: f.bottomY };
+    }
+
+    holdAtCenter(cx, cy, { onArrive = null } = {}) {
+      this.cancelGreet();
+      this.onCrawlComplete = null;
+      if (this.reduceMotion || !this.initialized) {
+        this.x = cx;
+        this.y = cy;
+        this.vx = 0;
+        this.vy = 0;
+        this.rotation = 0;
+        this.mode = 'idle';
+        this.setAllFours(false);
+        this.resetStandLimbs();
+        this.hideWeb();
+        this.anchorEl.classList.remove('is-hanging', 'is-crawling', 'is-grabbed', 'is-airborne');
+        this.anchorEl.classList.add('is-web-saver');
+        this.applyTransforms();
+        this.stopLoop();
+        onArrive?.();
+        return;
+      }
+      this.swingTo(cx, cy, {
+        targetMode: 'web-center',
+        targetEdge: 'bottom',
+        duration: 0.78,
+        onArrive,
+      });
+    }
+
+    setWebSpinPose(x, y, rotation = 0) {
+      if (this.mode !== 'idle') return;
+      this.x = x;
+      this.y = y;
+      this.rotation = rotation;
+      this.applyTransforms();
     }
 
     nudgeSway(velocity = 2.2) {
@@ -754,11 +790,19 @@
         this.vx = 0;
         this.vy = 0;
         this.rotation = targetAngle;
-        this.setEdge(this.targetEdge);
-        this.setAllFours(this.targetEdge !== 'bottom');
-        if (this.targetEdge === 'bottom') this.resetStandLimbs();
-        this.mode = 'idle';
-        this.anchorEl.classList.remove('is-airborne');
+        if (this.targetMode === 'web-center') {
+          this.setAllFours(false);
+          this.resetStandLimbs();
+          this.mode = 'idle';
+          this.anchorEl.classList.remove('is-airborne', 'is-hanging');
+          this.anchorEl.classList.add('is-web-saver');
+        } else {
+          this.setEdge(this.targetEdge);
+          this.setAllFours(this.targetEdge !== 'bottom');
+          if (this.targetEdge === 'bottom') this.resetStandLimbs();
+          this.mode = 'idle';
+          this.anchorEl.classList.remove('is-airborne');
+        }
         this.sx = 1.18;
         this.sy = 0.82;
         this.svx = 0;

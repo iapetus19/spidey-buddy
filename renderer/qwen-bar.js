@@ -12,7 +12,7 @@
   bar.innerHTML = `
     <div class="qwen-input-row">
       <span class="qwen-tag" id="qwen-mode-tag">FAST</span>
-      <input id="qwen-input" type="text" autocomplete="off" spellcheck="false" placeholder="Ask Qwen… (prefix /think for deep reasoning)" />
+      <input id="qwen-input" type="text" autocomplete="off" spellcheck="false" placeholder="Search… (prefix /think for deep reasoning)" />
       <button class="mini-btn" id="qwen-send">Run</button>
     </div>
     <details id="qwen-thinking">

@@ -191,8 +191,20 @@ module.exports = {
 
       const script = cmdMap[action];
       if (!script) return;
+      if (action === "playpause" || action === "play" || action === "pause") {
+        const nextPlaying = action === "play" ? true : action === "pause" ? false : !this.current.playing;
+        this.current = { ...this.current, playing: nextPlaying, state: nextPlaying ? "playing" : "paused" };
+        emitState();
+      }
       await runOsascript(script);
-      setTimeout(poll, 220);
+      clearTimeout(this._timer);
+      const retryPoll = () => {
+        if (this._destroyed) return;
+        if (this._polling) { setTimeout(retryPoll, 150); return; }
+        poll();
+      };
+      setTimeout(retryPoll, 350);
+      setTimeout(retryPoll, 900);
     };
 
     ctx.bus.on('spotify:action', this._onAction);

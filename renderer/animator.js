@@ -60,6 +60,11 @@
   let hasPlacedInitial = false;
   let dragActive = false;
   let shelfItems = [];
+  const webSaver = new window.WebSaverOverlay(document.getElementById('web-saver-canvas'));
+  let webSaverPhase = 'idle';
+  let whistleTimer = null;
+  let whistleDelayTimer = null;
+  let whistleGazeTimer = null;
 
   // Grab & throw state
   let pointerDown = false;
@@ -399,21 +404,76 @@
       },
       {
         action: 'qwen',
-        label: 'Qwen',
+        label: 'Search',
         sub: '⌥Space',
-        hint: 'AI Command',
+        hint: 'AI Search',
       },
     ];
 
+    const SPIDEY_EMBLEMS = {
+      // Venom / Black-Suit Spider (Focus)
+      symbiote:
+        '<path class="sp-fill" d="M0 -7 L2 -3.5 L0 -2 L-2 -3.5 Z M0 -2.5 L3 2 L0 8.5 L-3 2 Z"/>' +
+        '<path class="sp-stroke" d="M-1.8 -2.5 L-6.5 -7.8 L-8.8 -9.2 M1.8 -2.5 L6.5 -7.8 L8.8 -9.2 ' +
+        'M-2.2 -0.8 L-8.8 -4.2 L-10.2 -1.5 M2.2 -0.8 L8.8 -4.2 L10.2 -1.5 ' +
+        'M-2.2 1 L-8.6 2.5 L-9.8 6.8 M2.2 1 L8.6 2.5 L9.8 6.8 ' +
+        'M-1.6 3.2 L-5.5 7.2 L-6.2 10 M1.6 3.2 L5.5 7.2 L6.2 10"/>',
+      // Classic PS1 / Ditko Chunky Back Spider (Shelf)
+      classicBack:
+        '<circle class="sp-fill" cx="0" cy="-4.8" r="2.1"/>' +
+        '<ellipse class="sp-fill" cx="0" cy="2.2" rx="4.1" ry="4.5"/>' +
+        '<path class="sp-stroke sp-thick" d="M-1.8 -3.5 L-5.5 -6.8 L-6.8 -4.8 M1.8 -3.5 L5.5 -6.8 L6.8 -4.8 ' +
+        'M-3.4 -1 L-7.5 -2.8 L-8.2 0.2 M3.4 -1 L7.5 -2.8 L8.2 0.2 ' +
+        'M-3.6 1.8 L-7.6 2.8 L-7.4 6.2 M3.6 1.8 L7.6 2.8 L7.4 6.2 ' +
+        'M-2.6 4.8 L-5.4 7.8 L-4.5 10 M2.6 4.8 L5.4 7.8 L4.5 10"/>',
+      // Ben Reilly Scarlet Spider (Clip)
+      scarlet:
+        '<path class="sp-fill" d="M0 -6.8 L1.8 -4 L0 -2.5 L-1.8 -4 Z M0 -2.5 L2.8 1.5 L0 7.5 L-2.8 1.5 Z"/>' +
+        '<path class="sp-stroke sp-sharp" d="M-1.5 -2.8 L-4.8 -8.5 L-7.5 -6.8 M1.5 -2.8 L4.8 -8.5 L7.5 -6.8 ' +
+        'M-2.2 -1 L-7.5 -3.8 L-9.5 -0.2 M2.2 -1 L7.5 -3.8 L9.5 -0.2 ' +
+        'M-2.2 0.8 L-7.8 2.2 L-8.8 7.2 M2.2 0.8 L7.8 2.2 L8.8 7.2 ' +
+        'M-1.5 3 L-4.5 6.5 L-5 10 M1.5 3 L4.5 6.5 L5 10"/>',
+      // Raimi Sharp Dagger Spider (Quit)
+      raimi:
+        '<path class="sp-fill" d="M0 -7.5 L1.5 -3.8 L0 -2 L-1.5 -3.8 Z M0 -2.4 L2.1 2.5 L0 9.5 L-2.1 2.5 Z"/>' +
+        '<path class="sp-stroke sp-sharp" d="M-1.2 -3.2 L-3.8 -8.5 L-5.2 -10 M1.2 -3.2 L3.8 -8.5 L5.2 -10 ' +
+        'M-1.6 -1.5 L-6.4 -5.8 L-8.5 -2.2 M1.6 -1.5 L6.4 -5.8 L8.5 -2.2 ' +
+        'M-1.6 0.4 L-6.8 1 L-8.2 6.2 M1.6 0.4 L6.8 1 L8.2 6.2 ' +
+        'M-1.2 2.6 L-4.4 5.8 L-4.6 10.2 M1.2 2.6 L4.4 5.8 L4.6 10.2"/>',
+      // Classic Agile Chest Spider (Patrol)
+      classicFront:
+        '<ellipse class="sp-fill" cx="0" cy="-3.6" rx="1.7" ry="2"/>' +
+        '<ellipse class="sp-fill" cx="0" cy="1.8" rx="2.5" ry="3.8"/>' +
+        '<path class="sp-stroke" d="M-1.5 -3.5 Q-4.5 -6 -5 -8.8 M1.5 -3.5 Q4.5 -6 5 -8.8 ' +
+        'M-2 -1.8 Q-6.5 -3.8 -8 -1 M2 -1.8 Q6.5 -3.8 8 -1 ' +
+        'M-2.2 0.2 Q-6.5 1 -7.8 4.8 M2.2 0.2 Q6.5 1 7.8 4.8 ' +
+        'M-1.6 2.8 Q-4.8 5.5 -4.5 9.2 M1.6 2.8 Q4.8 5.5 4.5 9.2"/>',
+      // Spider-Man 2099 Skull-Spider (Search)
+      spider2099:
+        '<path class="sp-fill" fill-rule="evenodd" d="M0 -7.5 L4 -4.5 L3.2 0.8 L1.8 2.6 L1.2 7 L0 8.5 L-1.2 7 L-1.8 2.6 L-3.2 0.8 L-4 -4.5 Z ' +
+        'M-2.4 -3.2 L-0.6 -2.2 L-1.8 -0.8 Z M2.4 -3.2 L0.6 -2.2 L1.8 -0.8 Z"/>' +
+        '<path class="sp-stroke sp-sharp" d="M-3.8 -3.8 L-7.8 -7.8 L-9.4 -4.5 M3.8 -3.8 L7.8 -7.8 L9.4 -4.5 ' +
+        'M-3.4 -0.8 L-8.8 -1.5 L-9.8 2.5 M3.4 -0.8 L8.8 -1.5 L9.8 2.5 ' +
+        'M-2.4 2 L-6.8 4.5 L-7.4 8.8 M2.4 2 L6.8 4.5 L7.4 8.8"/>',
+    };
+
+    const EMBLEM_BY_INDEX = ['symbiote', 'classicBack', 'scarlet', 'raimi', 'classicFront', 'spider2099'];
+
     radialWedgesEl.innerHTML = '';
     radialHintEl.textContent = '×';
+    radialMenuEl.classList.remove('has-hint');
 
     wedges.forEach((w, i) => {
       const startDeg = -120 + i * 60 + gap;
       const endDeg = -60 + i * 60 - gap;
       const midDeg = (startDeg + endDeg) / 2;
-      const labelPos = polarToCartesian(cx, cy, (innerR + outerR) / 2 - 4, midDeg);
-      const subPos = polarToCartesian(cx, cy, (innerR + outerR) / 2 + 10, midDeg);
+      const centerPos = polarToCartesian(cx, cy, (innerR + outerR) / 2 + 1, midDeg);
+
+      const group = document.createElementNS(SVG_NS, 'g');
+      group.setAttribute(
+        'class',
+        `radial-item${w.active ? ' active' : ''}${w.danger ? ' danger' : ''}`
+      );
 
       const path = document.createElementNS(SVG_NS, 'path');
       path.setAttribute('d', wedgePath(cx, cy, innerR, outerR, startDeg, endDeg));
@@ -423,37 +483,48 @@
       );
       path.addEventListener('mouseenter', () => {
         radialHintEl.textContent = w.hint;
+        radialMenuEl.classList.add('has-hint');
       });
       path.addEventListener('mouseleave', () => {
         radialHintEl.textContent = '×';
+        radialMenuEl.classList.remove('has-hint');
       });
       path.addEventListener('click', (e) => {
         e.stopPropagation();
         window.buddy.pick(w.action);
       });
 
+      const icon = document.createElementNS(SVG_NS, 'g');
+      icon.setAttribute('class', 'radial-icon');
+      icon.setAttribute(
+        'transform',
+        `translate(${centerPos.x.toFixed(1)}, ${(centerPos.y - 12).toFixed(1)}) scale(0.84)`
+      );
+      icon.innerHTML = SPIDEY_EMBLEMS[EMBLEM_BY_INDEX[i] || 'classicFront'];
+
       const label = document.createElementNS(SVG_NS, 'text');
-      label.setAttribute('x', labelPos.x.toFixed(1));
-      label.setAttribute('y', labelPos.y.toFixed(1));
+      label.setAttribute('x', centerPos.x.toFixed(1));
+      label.setAttribute('y', (centerPos.y + 5.5).toFixed(1));
       label.setAttribute('class', 'radial-label');
       label.textContent = w.label;
 
       const sub = document.createElementNS(SVG_NS, 'text');
-      sub.setAttribute('x', subPos.x.toFixed(1));
-      sub.setAttribute('y', subPos.y.toFixed(1));
+      sub.setAttribute('x', centerPos.x.toFixed(1));
+      sub.setAttribute('y', (centerPos.y + 16).toFixed(1));
       sub.setAttribute('class', 'radial-sub');
       sub.textContent = w.sub;
 
-      radialWedgesEl.append(path, label, sub);
+      group.append(path, icon, label, sub);
+      radialWedgesEl.append(group);
     });
   }
 
   function positionRadialMenu() {
     const f = getSafeFrame();
-    const minRx = f.safeLeft + 122;
-    const maxRx = metrics.bounds.width - f.safeRight - 122;
-    const minRy = metrics.barHeight + 122;
-    const maxRy = metrics.bounds.height - Math.max(f.safeBottom, 8) - 122;
+    const minRx = f.safeLeft + 150;
+    const maxRx = metrics.bounds.width - f.safeRight - 150;
+    const minRy = metrics.barHeight + 150;
+    const maxRy = metrics.bounds.height - Math.max(f.safeBottom, 8) - 150;
 
     const rx = Math.max(minRx, Math.min(maxRx, phys.x));
     const ry = Math.max(minRy, Math.min(maxRy, phys.y));
@@ -745,6 +816,7 @@
   function applyMetrics(m) {
     if (!m || !m.bounds || !m.workArea) return;
     metrics = m;
+    webSaver.resize(m.bounds.width, m.bounds.height);
     const f = getSafeFrame();
     phys.setFrame(f, m.barHeight, m.hangThreadLength ?? 30, m.motion?.crawlSpeed ?? 92);
     renderPomoPresets();
@@ -787,7 +859,8 @@
         anyPanelOpen() ||
         next.asleep ||
         dragActive ||
-        grabbing
+        grabbing ||
+        webSaverPhase !== 'idle'
     );
     phys.setCrawlPaused(shouldPauseCrawl);
 
@@ -820,7 +893,7 @@
     syncBreakSwingLoop();
     alignUiBox();
 
-    if (hasPlacedInitial && next.posture && next.posture !== prevPosture && !grabbing) {
+    if (hasPlacedInitial && next.posture && next.posture !== prevPosture && !grabbing && webSaverPhase === 'idle') {
       goToPosture(next.posture);
     }
   }
@@ -885,7 +958,8 @@
         anyPanelOpen() ||
         state.venomMode ||
         state.breakMode ||
-        state.ecoMode
+        state.ecoMode ||
+        webSaverPhase !== 'idle'
       ) {
         return;
       }
@@ -1160,7 +1234,9 @@
     if (dragActive && insideDisplay) {
       handleDragFollow(localX, localY);
     }
-    spidey.updateCursor(pt.x, pt.y, metrics.bounds, phys.rotation);
+    if (webSaverPhase !== 'whistling') {
+      spidey.updateCursor(pt.x, pt.y, metrics.bounds, phys.rotation);
+    }
   });
 
   window.buddy.onCompressRequest(compressWithCanvas);
@@ -1207,7 +1283,139 @@
     }
   });
 
+  function clearWhistleAct({ hideBubble = true } = {}) {
+    clearTimeout(whistleDelayTimer);
+    clearTimeout(whistleTimer);
+    if (Array.isArray(whistleGazeTimer)) {
+      whistleGazeTimer.forEach((id) => clearTimeout(id));
+    } else {
+      clearInterval(whistleGazeTimer);
+    }
+    whistleDelayTimer = null;
+    whistleTimer = null;
+    whistleGazeTimer = null;
+    anchorEl.classList.remove('is-whistling');
+    if (hideBubble) comicBubbleEl?.classList.remove('visible');
+    spidey.gazeTarget = { x: 0, y: 0, tilt: 0 };
+    if (!spidey.gazeRaf) spidey.stepGaze();
+  }
+
+  function startWhistleCornerAct(atRight, line) {
+    clearWhistleAct({ hideBubble: false });
+    webSaverPhase = 'whistling';
+    spidey.setFlip(false);
+    anchorEl.classList.add('is-whistling');
+    if (comicTextEl) comicTextEl.textContent = line || '♪ *whistles innocently* ♪';
+    comicBubbleEl?.classList.toggle('flip-left', Boolean(atRight));
+    comicBubbleEl?.classList.add('visible');
+
+    // Upside-down at top corner: local -x is screen-right, +x is screen-left, +y is up
+    const awayX = atRight ? -5.4 : 5.4;
+    const peekX = atRight ? 5.2 : -5.2;
+    const setGaze = (x, y, tilt) => {
+      if (webSaverPhase !== 'whistling') return;
+      spidey.gazeTarget = { x, y, tilt };
+      if (!spidey.gazeRaf) spidey.stepGaze();
+    };
+
+    // Innocent look away -> quick guilty side-eye peek at center -> snap eyes away!
+    setGaze(awayX, 2.2, awayX * 0.9);
+    whistleGazeTimer = [
+      setTimeout(() => setGaze(peekX, -1.6, peekX * 0.45), 1050),
+      setTimeout(() => setGaze(awayX, 2.5, awayX * 1.0), 1750),
+      setTimeout(() => setGaze(peekX, -1.4, peekX * 0.45), 2900),
+      setTimeout(() => setGaze(awayX, 2.1, awayX * 0.9), 3550),
+    ];
+
+    whistleTimer = setTimeout(() => {
+      clearWhistleAct({ hideBubble: true });
+      webSaverPhase = 'idle';
+      const f = getSafeFrame();
+      phys.swingTo(f.notchX, f.hangY, {
+        targetMode: 'hang',
+        targetEdge: 'top',
+        duration: 1.15,
+      });
+      alignUiBox();
+    }, 4600);
+  }
+
+  function handleWebSaverEvent(payload) {
+    const f = getSafeFrame();
+    phys.setFrame(f, metrics.barHeight, metrics.hangThreadLength ?? 30, metrics.motion?.crawlSpeed ?? 92);
+
+    if (payload.phase === 'start') {
+      clearWhistleAct({ hideBubble: true });
+      webSaverPhase = 'active';
+      const cx = Math.round((metrics.bounds?.width || window.innerWidth) / 2);
+      const cy = Math.round((metrics.bounds?.height || window.innerHeight) / 2);
+      webSaver.resize(metrics.bounds?.width || window.innerWidth, metrics.bounds?.height || window.innerHeight);
+
+      // Swing to center first, THEN actively shoot & weave the black comic web
+      phys.holdAtCenter(cx, cy, {
+        onArrive: () => {
+          if (webSaverPhase !== 'active') return;
+          webSaver.start(cx, cy, {
+            onSpideyPose: (px, py, rot, flip) => {
+              if (webSaverPhase !== 'active') return;
+              spidey.setFlip(flip);
+              phys.setWebSpinPose(px, py, rot);
+            },
+            onComplete: () => {
+              if (webSaverPhase !== 'active') return;
+              spidey.setFlip(false);
+              phys.setWebSpinPose(cx, cy, 0);
+              phys.bounceHappy();
+            },
+          });
+        },
+      });
+      return;
+    }
+
+    if (payload.phase === 'caught') {
+      clearWhistleAct({ hideBubble: true });
+      webSaverPhase = 'caught';
+      spidey.setFlip(false);
+      webSaver.snapAway();
+      phys.bounceHappy();
+
+      const atRight = Math.random() < 0.5;
+      const cornerX = atRight
+        ? Math.max(f.notchX + 120, f.rightX - 24)
+        : Math.min(f.notchX - 120, f.leftX + 24);
+      const cornerY = f.hangY;
+
+      // Brief shocked beat, then a slower, clearly visible scramble swing to the corner
+      whistleDelayTimer = setTimeout(() => {
+        if (webSaverPhase !== 'caught') return;
+        phys.swingTo(cornerX, cornerY, {
+          targetMode: 'hang',
+          targetEdge: 'top',
+          duration: 1.05,
+          onArrive: () => startWhistleCornerAct(atRight, payload.line),
+        });
+        alignUiBox();
+      }, 280);
+      return;
+    }
+
+    if (payload.phase === 'abort') {
+      clearWhistleAct({ hideBubble: true });
+      webSaver.abort();
+      spidey.setFlip(false);
+      webSaverPhase = 'idle';
+      anchorEl.classList.remove('is-web-saver');
+      phys.snapTo(f.notchX, f.hangY, 'hang', 'top');
+      alignUiBox();
+    }
+  }
+
   window.buddy.onEvent((payload) => {
+    if (payload?.type === 'web-saver') {
+      handleWebSaverEvent(payload);
+      return;
+    }
     if (!payload) return;
     if (payload.type === 'posture') {
       goToPosture(payload.value, { x: payload.x, y: payload.y });
