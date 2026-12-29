@@ -1,0 +1,169 @@
+#qwen-backdrop {
+  position: fixed;
+  inset: 0;
+  display: none;
+  background: rgba(8, 10, 16, 0.24);
+  z-index: 20;
+  pointer-events: auto;
+}
+
+#qwen-backdrop.open {
+  display: block;
+}
+
+#qwen-bar {
+  position: fixed;
+  left: 50%;
+  top: 22%;
+  transform: translateX(-50%) scale(0.96);
+  width: min(560px, calc(100vw - 48px));
+  display: none;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: rgba(18, 20, 28, 0.84);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  backdrop-filter: blur(28px) saturate(180%);
+  -webkit-backdrop-filter: blur(28px) saturate(180%);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  color: #f8fafc;
+  z-index: 21;
+  pointer-events: auto;
+  box-sizing: border-box;
+  opacity: 0;
+  transition: opacity 140ms ease, transform 160ms cubic-bezier(0.22, 1.25, 0.36, 1);
+}
+
+#qwen-bar.open {
+  display: flex;
+  opacity: 1;
+  transform: translateX(-50%) scale(1);
+}
+
+.qwen-input-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.qwen-tag {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 3px 7px;
+  border-radius: 999px;
+  background: rgba(226, 54, 54, 0.25);
+  border: 1px solid rgba(248, 113, 113, 0.45);
+  color: #fecaca;
+  flex-shrink: 0;
+}
+
+.qwen-tag.deep {
+  background: rgba(167, 139, 250, 0.25);
+  border-color: rgba(196, 181, 253, 0.45);
+  color: #ede9fe;
+}
+
+#qwen-input {
+  flex: 1;
+  background: transparent;
+  border: 0;
+  outline: none;
+  color: #f8fafc;
+  font: 14px -apple-system, BlinkMacSystemFont, sans-serif;
+  caret-color: #38bdf8;
+}
+
+#qwen-input::placeholder {
+  color: rgba(203, 213, 225, 0.52);
+}
+
+.qwen-hint {
+  font-size: 10.5px;
+  color: rgba(203, 213, 225, 0.6);
+  display: flex;
+  justify-content: space-between;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  padding-top: 6px;
+}
+
+#qwen-output {
+  display: none;
+  font-size: 12.5px;
+  line-height: 1.48;
+  color: #e2e8f0;
+  white-space: pre-wrap;
+  max-height: 240px;
+  overflow-y: auto;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+#qwen-output.visible {
+  display: block;
+}
+
+#qwen-output.error {
+  border-color: rgba(248, 113, 113, 0.45);
+  color: #fecaca;
+}
+
+#qwen-thinking {
+  display: none;
+  font-size: 11px;
+  color: rgba(203, 213, 225, 0.72);
+  background: rgba(167, 139, 250, 0.08);
+  border: 1px solid rgba(167, 139, 250, 0.2);
+  border-radius: 9px;
+  padding: 5px 8px;
+}
+
+#qwen-thinking.visible {
+  display: block;
+}
+
+#qwen-thinking summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: #ddd6fe;
+}
+
+#qwen-thinking-text {
+  margin-top: 5px;
+  white-space: pre-wrap;
+  max-height: 120px;
+  overflow-y: auto;
+}
+
+#qwen-confirm {
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(251, 191, 36, 0.12);
+  border: 1px solid rgba(251, 191, 36, 0.4);
+}
+
+#qwen-confirm.visible {
+  display: flex;
+}
+
+#qwen-confirm-text {
+  font-size: 12px;
+  font-weight: 600;
+  color: #fef3c7;
+}
+
+.qwen-confirm-actions {
+  display: flex;
+  gap: 5px;
+  flex-shrink: 0;
+}
