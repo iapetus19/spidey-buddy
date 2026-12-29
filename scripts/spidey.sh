@@ -29,7 +29,9 @@ case "$CMD" in
     echo "Spidey restarted."
     ;;
   stop)
-    if curl -fsS -m 1 -X POST http://127.0.0.1:4789/event \
+    PORT="$(tr -d '\r\n' < "$HOME/.config/spidey-buddy/port" 2>/dev/null || echo 4789)"
+    TOKEN="$(tr -d '\r\n' < "$HOME/.config/spidey-buddy/token" 2>/dev/null || true)"
+    if [[ -n "$TOKEN" ]] && printf 'header = "Authorization: Bearer %s"\n' "$TOKEN" | curl -fsS -m 1 -K - -X POST "http://127.0.0.1:${PORT}/event" \
       -H 'Content-Type: application/json' \
       -d '{"type":"quit"}' >/dev/null 2>&1; then
       echo "Spidey put to rest (0 MB RAM)."
