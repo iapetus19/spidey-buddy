@@ -1,3 +1,4 @@
+const { shell } = require('electron');
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
@@ -412,6 +413,13 @@ class AIAgent {
   }
 
   async ask(rawPrompt, { forceDeep = false, openBar = false } = {}) {
+    const q = String(typeof rawPrompt === 'string' ? rawPrompt : (rawPrompt?.text || rawPrompt?.prompt || '')).trim();
+    if (!q) return;
+    const url = 'https://www.google.com/search?udm=50&q=' + encodeURIComponent(q);
+    shell.openExternal(url).catch(() => {});
+    this.bus?.emit('buddy:toast', { text: 'Opening Google AI Search…', expression: 'happy', ms: 1800 });
+    this.sendToRenderer?.('buddy:ai', { type: 'close' });
+    return;
     let prompt = String(rawPrompt || '').trim();
     if (!prompt) return { ok: false, error: 'Empty prompt.' };
 

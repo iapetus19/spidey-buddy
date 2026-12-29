@@ -810,7 +810,7 @@ function setupIpc() {
   });
 
   ipcMain.on('buddy:open-external', (_event, rawUrl) => {
-    if (typeof rawUrl === 'string' && /^https:\/\/github\.com\//i.test(rawUrl)) {
+    if (typeof rawUrl === 'string' && /^https:\/\/(github\.com|www\.google\.com)\//i.test(rawUrl)) {
       shell.openExternal(rawUrl).catch(() => {});
     }
   });
