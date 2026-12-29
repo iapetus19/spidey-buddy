@@ -39,8 +39,7 @@ class Aerospace {
     if (!AERO) return null;
     const out = await run(AERO, [
       'list-windows',
-      '--workspace',
-      'focused',
+      '--focused',
       '--format',
       '%{window-id}|%{app-bundle-id}|%{app-name}',
     ]);
