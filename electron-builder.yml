@@ -1,0 +1,58 @@
+appId: com.spidey.desktop-buddy
+productName: Spidey Buddy
+copyright: Copyright (c) 2026 Priyanshu Mishra
+
+directories:
+  output: dist
+  buildResources: build
+
+files:
+  - main.js
+  - preload.js
+  - package.json
+  - main/**/*
+  - core/**/*
+  - plugins/**/*
+  - renderer/**/*
+  - shared/**/*
+  - "!helpers/**"
+  - "!scripts/**"
+  - "!dist/**"
+  - "!build/**"
+  - "!.github/**"
+  - "!**/*.md"
+
+extraResources:
+  - from: helpers/bin
+    to: helpers-bin
+    filter:
+      - "**/*"
+
+mac:
+  category: public.app-category.utilities
+  icon: build/icon.png
+  hardenedRuntime: false
+  gatekeeperAssess: false
+  artifactName: "Spidey-Buddy-${version}-${arch}.${ext}"
+  target:
+    - dmg
+    - zip
+  extendInfo:
+    LSUIElement: true
+    NSAppleEventsUsageDescription: Spidey Buddy uses Apple Events to read and control Spotify playback.
+    NSScreenCaptureUsageDescription: Spidey Buddy optionally checks display/fullscreen state to hide politely during fullscreen apps.
+
+dmg:
+  title: "Spidey Buddy ${version}"
+  contents:
+    - x: 140
+      y: 220
+    - x: 400
+      y: 220
+      type: link
+      path: /Applications
+
+publish:
+  provider: github
+  owner: iapetus19
+  repo: spidey-buddy

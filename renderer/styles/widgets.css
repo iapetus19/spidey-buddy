@@ -1,0 +1,319 @@
+/* Hover Telemetry Clouds */
+#hover-cloud {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px;
+  max-width: 260px;
+  opacity: 0;
+  transform: translateY(4px);
+  pointer-events: none;
+  transition: opacity 150ms ease, transform 150ms ease;
+}
+
+#buddy-ui.align-right #hover-cloud {
+  justify-content: flex-end;
+}
+
+#buddy-ui.align-left #hover-cloud {
+  justify-content: flex-start;
+}
+
+#hover-cloud.visible {
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
+}
+
+.cloud-pill {
+  background: rgba(20, 22, 30, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  color: rgba(244, 244, 247, 0.94);
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.28);
+}
+
+.cloud-pill.clickable {
+  cursor: pointer;
+}
+
+.cloud-pill.clickable:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.cloud-pill.amber {
+  border-color: rgba(251, 191, 36, 0.55);
+  color: #fde68a;
+}
+
+.cloud-pill.green {
+  border-color: rgba(52, 211, 153, 0.5);
+  color: #a7f3d0;
+}
+
+.cloud-pill.red {
+  border-color: rgba(248, 113, 113, 0.55);
+  color: #fecaca;
+}
+
+.pill-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #38bdf8;
+}
+
+.cloud-pill.amber .pill-dot { background: #fbbf24; }
+.cloud-pill.green .pill-dot { background: #34d399; }
+.cloud-pill.red .pill-dot { background: #f87171; }
+
+#say {
+  padding: 5px 10px;
+  text-align: center;
+  max-width: 240px;
+  font-size: 11.5px;
+  font-weight: 500;
+}
+
+#say:empty,
+#shelf-panel,
+#clipboard-panel,
+#flow-prompt {
+  display: none;
+}
+
+/* Multi-Agent Status Cards */
+#agent-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  width: 256px;
+}
+
+#agent-cards:empty {
+  display: none;
+}
+
+.agent-card {
+  padding: 7px 9px;
+  border-radius: 11px;
+  border-left: 3px solid #38bdf8;
+  font-size: 11px;
+}
+
+.agent-card.waiting { border-left-color: #fbbf24; }
+.agent-card.thinking { border-left-color: #a78bfa; }
+.agent-card.done { border-left-color: #34d399; }
+.agent-card.error { border-left-color: #f87171; }
+
+.agent-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-weight: 600;
+}
+
+.agent-badge {
+  font-size: 9px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  color: #e2e8f0;
+}
+
+.agent-prompt {
+  margin-top: 4px;
+  color: rgba(226, 232, 240, 0.85);
+  font-size: 10.5px;
+  line-height: 1.3;
+  word-break: break-word;
+}
+
+.agent-actions {
+  display: flex;
+  gap: 4px;
+  margin-top: 6px;
+}
+
+.mini-btn {
+  margin: 0;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 8px;
+  padding: 4px 8px;
+  background: rgba(255, 255, 255, 0.1);
+  color: #f4f4f7;
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.mini-btn:hover {
+  background: rgba(255, 255, 255, 0.22);
+}
+
+.mini-btn.approve {
+  background: rgba(16, 185, 129, 0.25);
+  border-color: rgba(52, 211, 153, 0.45);
+}
+
+.mini-btn.approve:hover {
+  background: rgba(16, 185, 129, 0.42);
+}
+
+.mini-btn.danger:hover {
+  background: rgba(226, 54, 54, 0.48);
+}
+
+/* ---- Spotify Head-Bobbing + Frosted Now-Playing Card ---- */
+body.is-music-playing #buddy-anchor:not(.is-allfours):not(.is-grabbed) #spidey-head {
+  transform-origin: 60px 70px;
+  animation: spidey-head-bob 0.54s cubic-bezier(0.36, 0.07, 0.19, 0.97) infinite;
+}
+
+@keyframes spidey-head-bob {
+  0%, 100% {
+    transform: translateY(0px) rotate(-3deg);
+  }
+  45% {
+    transform: translateY(2.6px) rotate(3.2deg);
+  }
+  70% {
+    transform: translateY(-0.8px) rotate(1.5deg);
+  }
+}
+
+#spotify-card {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 288px;
+  padding: 9px 10px;
+  box-sizing: border-box;
+  display: none;
+  align-items: center;
+  gap: 10px;
+  z-index: 8;
+  opacity: 0;
+  transform: translate(-50%, 6px) scale(0.96);
+  transition: opacity 150ms ease, transform 170ms cubic-bezier(0.22, 1.25, 0.36, 1);
+}
+
+#spotify-card.open {
+  display: flex;
+  opacity: 1;
+  transform: translate(-50%, 0) scale(1);
+}
+
+#sp-art {
+  width: 56px;
+  height: 56px;
+  border-radius: 9px;
+  object-fit: cover;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  flex-shrink: 0;
+}
+
+.sp-meta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.sp-title-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+#sp-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: #f8fafc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#sp-artist {
+  font-size: 10.5px;
+  color: rgba(203, 213, 225, 0.8);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sp-eq {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 1.5px;
+  height: 10px;
+  flex-shrink: 0;
+}
+
+.sp-eq i {
+  display: block;
+  width: 2px;
+  height: 4px;
+  border-radius: 1px;
+  background: #1db954;
+}
+
+.sp-eq.playing i:nth-child(1) { animation: sp-eq-bar 0.55s ease-in-out infinite alternate; }
+.sp-eq.playing i:nth-child(2) { animation: sp-eq-bar 0.42s ease-in-out 0.12s infinite alternate; }
+.sp-eq.playing i:nth-child(3) { animation: sp-eq-bar 0.62s ease-in-out 0.24s infinite alternate; }
+
+@keyframes sp-eq-bar {
+  from { height: 3px; }
+  to { height: 10px; }
+}
+
+.sp-progress-bar {
+  width: 100%;
+  height: 3px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+  margin: 2px 0 3px;
+}
+
+#sp-progress-fill {
+  height: 100%;
+  width: 0%;
+  background: #1db954;
+  border-radius: 999px;
+  transition: width 350ms linear;
+}
+
+.sp-controls {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.sp-btn {
+  padding: 2px 6px !important;
+  font-size: 10.5px !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body.is-music-playing #spidey-head,
+  .sp-eq.playing i {
+    animation: none !important;
+  }
+}

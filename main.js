@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Menu, globalShortcut, screen, powerMonitor, ipcMain, shell } = require('electron');
+const { app, BrowserWindow, Menu, Tray, nativeImage, dialog, globalShortcut, screen, powerMonitor, ipcMain, shell } = require('electron');
 const { execFile, spawn } = require('child_process');
 const fs = require('fs');
 const path = require('path');
@@ -11,6 +11,15 @@ const { ensureCompiledHelper } = require('./core/swift-helper');
 const { SessionStore } = require('./core/session-store');
 const PluginManager = require('./plugins/index');
 const config = require('./plugins/config');
+const { createHaptics } = require('./main/haptics');
+const { createPomodoro } = require('./main/pomodoro');
+const { createSuitsNight } = require('./main/suits-night');
+const { createFullscreen } = require('./main/fullscreen');
+const { createWebSaver } = require('./main/web-saver');
+const { createDragSnag } = require('./main/drag-snag');
+const { createUpdater } = require('./main/updater');
+const { createTray } = require('./main/tray');
+const pkg = require('./package.json');
 
 // Never let an uncaught error spawn a blocking Electron modal behind the fullscreen overlay.
 function handleSafeMainError(kind, err) {
@@ -71,16 +80,7 @@ let heartbeatInterval = null;
 let isHibernated = false;
 let lastGreetAt = 0;
 let pendingBootWelcome = null;
-let dragProc = null;
-let dragReleaseTimer = null;
 let syncDisplayTimer = null;
-let fullscreenDisplays = new Set();
-let fullscreenAllDisplays = false;
-let isFullscreenHidden = false;
-let webSaverActive = false;
-let webSaverPoll = null;
-let webSaverCooldownUntil = 0;
-let webSaverExprTimer = null;
 
 let lastInteractive = false;
 let lastStateJson = '';
@@ -92,61 +92,12 @@ let cursorInterval = null;
 let sayTimer = null;
 let exprTimer = null;
 let shuttingDown = false;
-let hapticProc = null;
-let hapticInitPromise = null;
-let lastHapticAt = 0;
-
-function initHapticHelper() {
-  if (process.platform !== 'darwin') return Promise.resolve(null);
-  if (hapticProc && !hapticProc.killed && hapticProc.stdin && !hapticProc.stdin.destroyed) {
-    return Promise.resolve(hapticProc);
-  }
-  if (hapticInitPromise) return hapticInitPromise;
-  const src = path.join(__dirname, 'helpers', 'haptic.swift');
-  hapticInitPromise = ensureCompiledHelper(src, 'haptic', app.getPath('userData'))
-    .then((binPath) => {
-      if (!binPath || shuttingDown) return null;
-      const proc = spawn(binPath, [], { stdio: ['pipe', 'ignore', 'ignore'] });
-      proc.stdin?.on('error', () => {});
-      proc.on('exit', () => {
-        if (hapticProc === proc) hapticProc = null;
-      });
-      proc.on('error', () => {
-        if (hapticProc === proc) hapticProc = null;
-      });
-      hapticProc = proc;
-      return proc;
-    })
-    .catch((err) => {
-      console.error('[haptic] startup failed:', err.message);
-      return null;
-    })
-    .finally(() => {
-      hapticInitPromise = null;
-    });
-  return hapticInitPromise;
-}
-
-function triggerHaptic(pattern = 'alignment') {
-  if (process.platform !== 'darwin' || shuttingDown) return;
-  const now = Date.now();
-  if (now - lastHapticAt < 40) return;
-  lastHapticAt = now;
-  const clean = pattern === 'level' || pattern === 'generic' ? pattern : 'alignment';
-  if (hapticProc && !hapticProc.killed && hapticProc.stdin && !hapticProc.stdin.destroyed) {
-    try {
-      hapticProc.stdin.write(clean + '\n');
-    } catch {}
-  } else {
-    initHapticHelper()
-      .then((proc) => {
-        if (proc && !proc.killed && proc.stdin && !proc.stdin.destroyed) {
-          try { proc.stdin.write(clean + '\n'); } catch {}
-        }
-      })
-      .catch(() => {});
-  }
-}
+const { initHapticHelper, triggerHaptic, stopHapticHelper } = createHaptics({
+  app,
+  ensureCompiledHelper,
+  rootDir: __dirname,
+  isShuttingDown: () => shuttingDown,
+});
 let selfDragActive = false;
 let selfDragStartedAt = 0;
 let selfDragIgnoreTimer = null;
@@ -177,7 +128,6 @@ const state = {
     gearEnabled: true,
   },
   shelfOpen: false,
-  clipboardOpen: false,
   githubOpen: false,
   flowPrompt: false,
   aiOpen: false,
@@ -303,18 +253,38 @@ function closeQwenBar() {
   pushState();
 }
 
+function findBinary(name, extraPaths = []) {
+  const pathDirs = (process.env.PATH || '').split(path.delimiter).filter(Boolean);
+  const candidates = [...extraPaths, ...pathDirs.map((d) => path.join(d, name))];
+  return (
+    candidates.find((p) => {
+      try {
+        return fs.existsSync(p);
+      } catch {
+        return false;
+      }
+    }) || null
+  );
+}
+
 function getSketchyBarHeight() {
-  const bin = SKETCHYBAR_PATHS.find((p) => fs.existsSync(p));
-  if (!bin) return Promise.resolve(config.ui.fallbackBarHeight);
+  const rawFallback = Number(config.ui.fallbackBarHeight);
+  const fallback = Number.isFinite(rawFallback) && rawFallback >= 0 ? rawFallback : 0;
+  const bin = findBinary('sketchybar', SKETCHYBAR_PATHS);
+  if (!bin) return Promise.resolve(fallback);
   return new Promise((resolve) => {
-    execFile(bin, ['--query', 'bar'], { timeout: 1000 }, (err, stdout) => {
-      if (err || !stdout) return resolve(config.ui.fallbackBarHeight);
+    execFile(bin, ['--query', 'bar'], { timeout: 1500 }, (err, stdout) => {
+      if (err || !stdout) return resolve(fallback);
       try {
         const parsed = JSON.parse(stdout);
+        const pos = String(parsed.position || 'top').toLowerCase();
+        const hidden =
+          parsed.hidden === true || String(parsed.hidden || '').toLowerCase() === 'on';
+        if (pos === 'bottom' || hidden) return resolve(0);
         const h = Number(parsed.height);
-        resolve(Number.isFinite(h) && h > 0 ? h : config.ui.fallbackBarHeight);
+        resolve(Number.isFinite(h) && h > 0 ? h : fallback);
       } catch {
-        resolve(config.ui.fallbackBarHeight);
+        resolve(fallback);
       }
     });
   });
@@ -353,154 +323,20 @@ async function buildMetrics() {
   };
 }
 
-function getPomoRemainingMs(now = Date.now()) {
-  const p = state.pomo;
-  if (!p.active) return 0;
-  if (p.paused) return Math.max(0, p.remainingMs);
-  return Math.max(0, p.endAt - now);
-}
-
-function formatClock(sec) {
-  const s = Math.max(0, Math.ceil(sec));
-  const m = Math.floor(s / 60);
-  const r = s % 60;
-  return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
-}
-
-function startPomodoro({ workMinutes, breakMinutes, autoRepeat, phase = 'work' } = {}) {
-  const w = Math.max(1, Math.min(180, Number(workMinutes) || state.pomo.workMinutes || 25));
-  const b = Math.max(
-    0,
-    Math.min(60, breakMinutes === undefined ? state.pomo.breakMinutes ?? 5 : Number(breakMinutes))
-  );
-  const repeat = autoRepeat === undefined ? state.pomo.autoRepeat : Boolean(autoRepeat);
-  const mins = phase === 'break' ? Math.max(1, b || 5) : w;
-
-  state.pomo = {
-    active: true,
-    paused: false,
-    phase,
-    workMinutes: w,
-    breakMinutes: b,
-    autoRepeat: repeat,
-    cycle: 1,
-    endAt: Date.now() + mins * 60000,
-    remainingMs: mins * 60000,
-  };
-  state.flowPrompt = false;
-  state.pinnedExpression = null;
-  closePanels();
-  setInteractive(false);
-
-  if (phase === 'work') {
-    talk(`Symbiote Focus: ${w}m (+${b}m rest)`, 'venom', 3000);
-    sendToRenderer('buddy:event', { type: 'pomo-phase', phase: 'work' });
-  } else {
-    talk(`Break time! ${mins}m chill & swing`, 'celebrate', 3400);
-    sendToRenderer('buddy:event', { type: 'pomo-phase', phase: 'break' });
-  }
-  pushState(true);
-}
-
-function transitionPomoPhase(skipped = false) {
-  const p = state.pomo;
-  if (!p.active) return;
-
-  if (p.phase === 'work') {
-    if (p.breakMinutes > 0) {
-      p.phase = 'break';
-      p.paused = false;
-      p.endAt = Date.now() + p.breakMinutes * 60000;
-      p.remainingMs = p.breakMinutes * 60000;
-      state.flowPrompt = false;
-      talk(
-        skipped
-          ? `Switched to ${p.breakMinutes}m rest — time to swing!`
-          : `Work done! ${p.breakMinutes}m rest — stretch & swing!`,
-        'celebrate',
-        4500
-      );
-      sendToRenderer('buddy:event', { type: 'pomo-phase', phase: 'break' });
-      pushState(true);
-      return;
-    }
-    p.active = false;
-    p.phase = 'idle';
-    p.endAt = 0;
-    p.remainingMs = 0;
-    state.flowPrompt = true;
-    talk('Focus block complete!', 'celebrate', 4500);
-    sendToRenderer('buddy:event', { type: 'pomo-phase', phase: 'idle' });
-    pushState(true);
-    return;
-  }
-
-  // Ending break phase
-  if (p.autoRepeat || skipped) {
-    p.cycle += 1;
-    p.phase = 'work';
-    p.paused = false;
-    p.endAt = Date.now() + p.workMinutes * 60000;
-    p.remainingMs = p.workMinutes * 60000;
-    talk(`Cycle ${p.cycle} — Venom focus (${p.workMinutes}m)!`, 'venom', 3400);
-    sendToRenderer('buddy:event', { type: 'pomo-phase', phase: 'work' });
-    pushState(true);
-  } else {
-    p.active = false;
-    p.phase = 'idle';
-    p.endAt = 0;
-    p.remainingMs = 0;
-    talk('Pomodoro complete! Great work.', 'happy', 4000);
-    sendToRenderer('buddy:event', { type: 'pomo-phase', phase: 'idle' });
-    pushState(true);
-  }
-}
-
-function handlePomoAction(action, payload = {}) {
-  const p = state.pomo;
-  if (action === 'start') {
-    return startPomodoro(payload);
-  }
-  if (action === 'pause') {
-    if (!p.active || p.paused) return;
-    p.remainingMs = getPomoRemainingMs();
-    p.paused = true;
-    talk('Timer paused.', 'thinking', 1800);
-    return pushState(true);
-  }
-  if (action === 'resume') {
-    if (!p.active || !p.paused) return;
-    p.endAt = Date.now() + Math.max(1000, p.remainingMs);
-    p.paused = false;
-    talk(p.phase === 'work' ? 'Back in Venom focus.' : 'Back to break!', p.phase === 'work' ? 'venom' : 'happy', 2000);
-    return pushState(true);
-  }
-  if (action === 'extend') {
-    if (!p.active) return;
-    const addMins = Math.max(1, Math.min(60, Number(payload?.minutes) || 5));
-    if (p.paused) p.remainingMs += addMins * 60000;
-    else p.endAt += addMins * 60000;
-    talk(`+${addMins}m added.`, p.phase === 'work' ? 'venom' : 'happy', 2000);
-    return pushState(true);
-  }
-  if (action === 'skip') {
-    if (!p.active) return;
-    return transitionPomoPhase(true);
-  }
-  if (action === 'stop') {
-    p.active = false;
-    p.paused = false;
-    p.phase = 'idle';
-    p.endAt = 0;
-    p.remainingMs = 0;
-    state.flowPrompt = false;
-    closePanels();
-    setInteractive(false);
-    talk('Pomodoro stopped.', 'sweat', 2000);
-    sendToRenderer('buddy:event', { type: 'pomo-phase', phase: 'idle' });
-    return pushState(true);
-  }
-}
+const {
+  getPomoRemainingMs,
+  formatClock,
+  startPomodoro,
+  transitionPomoPhase,
+  handlePomoAction,
+} = createPomodoro({
+  state,
+  closePanels: () => closePanels(),
+  setInteractive: (v) => setInteractive(v),
+  talk: (...args) => talk(...args),
+  sendToRenderer: (...args) => sendToRenderer(...args),
+  pushState: (force) => pushState(force),
+});
 
 function getMergedAccessories(asleep, venomMode, breakMode, lowBattery) {
   const merged = new Set(state.manualAccessories);
@@ -536,7 +372,7 @@ function getPublicState() {
   const waitingAgent = state.agents.some((a) => a.status === 'waiting');
   const thinkingAgent = state.aiBusy || state.agents.some((a) => a.status === 'thinking');
   const asleep =
-    !webSaverActive &&
+    !isWebSaverActive() &&
     !state.pomo.active &&
     !state.dragActive &&
     !state.aiOpen &&
@@ -561,7 +397,7 @@ function getPublicState() {
     expression = 'venom';
   } else if (breakMode) {
     expression = 'happy';
-  } else if (webSaverActive) {
+  } else if (isWebSaverActive()) {
     expression = 'happy';
   } else if (state.vitals.memoryPressure >= 2) {
     expression = 'sweat';
@@ -602,7 +438,6 @@ function getPublicState() {
     weather: state.weather,
     spotify: state.spotify,
     shelfOpen: state.shelfOpen,
-    clipboardOpen: state.clipboardOpen,
     githubOpen: state.githubOpen,
     github: state.github,
     ecoMode: Boolean(state.vitals?.ecoMode && config.motion?.ecoPausePatrolOnBattery !== false),
@@ -664,217 +499,52 @@ function talk(text, expr = 'happy', ms = 3400) {
   setTemporaryExpression(expr, ms);
 }
 
-const pendingSnags = new Map();
-let pendingSnagSeq = 0;
+const {
+  isTargetDisplayFullscreen,
+  syncFullscreenVisibility,
+  updateFullscreenState,
+  isFullscreenHidden,
+  setFullscreenHidden,
+} = createFullscreen({
+  getWin: () => win,
+  state,
+  resolveTargetDisplay: () => resolveTargetDisplay(),
+  isShuttingDown: () => shuttingDown,
+  isHibernated: () => isHibernated,
+  stopWebSaver: (caught) => stopWebSaver(caught),
+  closeQwenBar: () => closeQwenBar(),
+  closePanels: () => closePanels(),
+  setInteractive: (v) => setInteractive(v),
+  applyOverlayFlags: () => applyOverlayFlags(),
+});
 
-function cleanupPendingSnag(id) {
-  const entry = pendingSnags.get(id);
-  if (!entry) return;
-  pendingSnags.delete(id);
-  clearTimeout(entry.timer);
-  entry.cleanupTemp();
-}
-
-function commitPendingSnag(id) {
-  const entry = pendingSnags.get(id);
-  if (!entry) return;
-  pendingSnags.delete(id);
-  clearTimeout(entry.timer);
-
-  if (Date.now() - lastDirectDropAt < 550) {
-    entry.cleanupTemp();
-    return;
-  }
-
-  const { paths, tempFile, text } = entry;
-  if (paths.length > 0) {
-    bus.emit('shelf:action', { action: 'add-files', payload: { paths, silent: true } });
-  } else if (tempFile && fs.existsSync(tempFile)) {
-    bus.emit('shelf:action', {
-      action: 'add-files',
-      payload: { paths: [tempFile], silent: true, cleanupSource: true },
-    });
-  } else if (text) {
-    bus.emit('shelf:action', { action: 'add-text', payload: { text, silent: true } });
-  }
-}
-
-function handleMidAirSnag(msg) {
-  if (!msg) return;
-  const cleanupTemp = () => {
-    if (msg.tempFile && fs.existsSync(msg.tempFile)) {
-      try { fs.unlinkSync(msg.tempFile); } catch {}
-    }
-  };
-
-  if (
-    shuttingDown ||
-    isHibernated ||
-    isFullscreenHidden ||
-    selfDragActive ||
-    Date.now() - lastSelfDragEndedAt < 900 ||
-    state.grabbed ||
-    state.aiOpen ||
-    state.suitsOpen ||
-    state.nightMode === 'bed' ||
-    state.nightMode === 'ask'
-  ) {
-    cleanupTemp();
-    return;
-  }
-
-  setTimeout(() => {
-    if (Date.now() - lastDirectDropAt < 550) {
-      cleanupTemp();
-      return;
-    }
-
-    const { display } = resolveTargetDisplay();
-    const b = display.bounds;
-    const x = Number(msg.x);
-    const y = Number(msg.y);
-    if (!Number.isFinite(x) || !Number.isFinite(y)) {
-      cleanupTemp();
-      return;
-    }
-    const insideDisplay = x >= b.x && x <= b.x + b.width && y >= b.y && y <= b.y + b.height;
-    if (!insideDisplay) {
-      cleanupTemp();
-      return;
-    }
-
-    const paths = Array.isArray(msg.paths)
-      ? msg.paths.filter((p) => typeof p === 'string' && fs.existsSync(p))
-      : [];
-    const tempFile =
-      typeof msg.tempFile === 'string' && msg.tempFile && fs.existsSync(msg.tempFile)
-        ? msg.tempFile
-        : '';
-    const text = typeof msg.text === 'string' ? msg.text.trim() : '';
-
-    if (!paths.length && !tempFile && !text) return;
-
-    let snagKind = msg.kind || 'file';
-    if (paths.length > 0) {
-      const ext = path.extname(paths[0]).toLowerCase();
-      snagKind = ['.png', '.jpg', '.jpeg', '.webp', '.heic', '.gif', '.tiff', '.bmp'].includes(ext)
-        ? 'image'
-        : 'file';
-    } else if (tempFile) {
-      snagKind = 'image';
-    } else {
-      snagKind = 'text';
-    }
-
-    const id = `snag-${++pendingSnagSeq}`;
-    const timer = setTimeout(() => cleanupPendingSnag(id), 1200);
-    pendingSnags.set(id, { paths, tempFile, text, cleanupTemp, timer });
-
-    // Only stash & animate if renderer confirms release was inside Spidey's local proximity zone
-    sendToRenderer('buddy:event', {
-      type: 'web-snag-query',
-      id,
-      x,
-      y,
-      kind: snagKind,
-    });
-  }, 95);
-}
-
-function setDragState(active, kind = 'file') {
-  clearTimeout(dragReleaseTimer);
-  if (active) {
-    if (selfDragActive || state.grabbed) return;
-    state.dragActive = true;
-    state.dragKind = kind || 'file';
-    sendToRenderer('buddy:drag', { active: true, kind: state.dragKind });
-    pushState();
-  } else {
-    endSelfDrag();
-    dragReleaseTimer = setTimeout(() => {
-      state.dragActive = false;
-      sendToRenderer('buddy:drag', { active: false, kind: state.dragKind });
-      if (!state.menu && !state.pomoOpen && !state.shelfOpen && !state.clipboardOpen && !state.flowPrompt && !state.aiOpen) {
-        setInteractive(false);
-      }
-      pushState();
-    }, 180);
-  }
-}
-
-function isTargetDisplayFullscreen() {
-  if (fullscreenAllDisplays) return true;
-  const { display } = resolveTargetDisplay();
-  return fullscreenDisplays.has(display.id);
-}
-
-function syncFullscreenVisibility() {
-  if (shuttingDown || isHibernated || !win || win.isDestroyed()) return;
-  const shouldHide = isTargetDisplayFullscreen();
-  if (shouldHide && !isFullscreenHidden) {
-    stopWebSaver(false);
-    isFullscreenHidden = true;
-    if (state.aiOpen) closeQwenBar();
-    closePanels();
-    setInteractive(false);
-    win.hide();
-  } else if (!shouldHide && isFullscreenHidden) {
-    isFullscreenHidden = false;
-    applyOverlayFlags();
-    win.showInactive();
-  }
-}
-
-function updateFullscreenState(displays, allDisplays) {
-  fullscreenDisplays = new Set(Array.isArray(displays) ? displays.map(Number) : []);
-  fullscreenAllDisplays = Boolean(allDisplays);
-  syncFullscreenVisibility();
-}
-
-async function startDragWatcher() {
-  if (process.platform !== 'darwin' || config.shelf?.dragWatchEnabled === false) return;
-  const src = path.join(__dirname, 'helpers', 'drag-watch.swift');
-  const binPath = await ensureCompiledHelper(src, 'drag-watch', app.getPath('userData'));
-  if (!binPath || shuttingDown) return;
-
-  dragProc = spawn(binPath, [], { stdio: ['pipe', 'pipe', 'pipe'] });
-  let buffer = '';
-
-  dragProc.stdout.on('data', (chunk) => {
-    buffer += chunk.toString();
-    const lines = buffer.split('\n');
-    buffer = lines.pop() || '';
-    for (const line of lines) {
-      if (!line.trim()) continue;
-      try {
-        const msg = JSON.parse(line);
-        if (msg.type === 'fullscreen') {
-          updateFullscreenState(msg.displays, msg.allDisplays);
-        } else if (msg.type === 'drag-snag') {
-          handleMidAirSnag(msg);
-        } else {
-          setDragState(Boolean(msg.dragging), msg.kind || 'file');
-        }
-      } catch {}
-    }
-  });
-
-  dragProc.stderr.on('data', (d) => {
-    console.error('[drag-watch]', d.toString().trim());
-  });
-
-  dragProc.on('exit', () => {
-    dragProc = null;
-  });
-}
-
-function stopDragWatcher() {
-  if (!dragProc) return;
-  try {
-    dragProc.kill();
-  } catch {}
-  dragProc = null;
-}
+const {
+  cleanupPendingSnag,
+  commitPendingSnag,
+  handleMidAirSnag,
+  setDragState,
+  startDragWatcher,
+  stopDragWatcher,
+  clearDragTimers,
+} = createDragSnag({
+  app,
+  config,
+  state,
+  rootDir: __dirname,
+  ensureCompiledHelper,
+  getBus: () => bus,
+  resolveTargetDisplay: () => resolveTargetDisplay(),
+  sendToRenderer: (...args) => sendToRenderer(...args),
+  pushState: (force) => pushState(force),
+  setInteractive: (v) => setInteractive(v),
+  endSelfDrag: () => endSelfDrag(),
+  updateFullscreenState: (d, all) => updateFullscreenState(d, all),
+  isSuppressed: () => shuttingDown || isHibernated || isFullscreenHidden(),
+  isShuttingDown: () => shuttingDown,
+  isSelfDragActive: () => selfDragActive,
+  getLastSelfDragEndedAt: () => lastSelfDragEndedAt,
+  getLastDirectDropAt: () => lastDirectDropAt,
+});
 
 function handleAccessoryEvent(payload) {
   const val = payload.value;
@@ -914,13 +584,12 @@ function clearTimers() {
   heartbeatInterval = null;
   clearTimeout(sayTimer);
   clearTimeout(exprTimer);
-  clearTimeout(dragReleaseTimer);
+  clearDragTimers();
   clearTimeout(syncDisplayTimer);
   statusInterval = null;
   cursorInterval = null;
   sayTimer = null;
   exprTimer = null;
-  dragReleaseTimer = null;
   syncDisplayTimer = null;
 }
 
@@ -1016,139 +685,27 @@ function createWindow(metrics) {
   return win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
 }
 
-const VALID_SUITS = new Set([
-  'classic', 'symbiote', 'noir', 'scarlet', 'mk2', 'secret-war', 'stark',
-  'negative', 'insulated', 'punk', 'fear-itself', 'big-time', 'mk3',
-  '2099-black', 'iron-spider', 'velocity', 'mk4', 'spirit', '2099-white', 'vintage',
-]);
-
-function getSuitPrefsPath() {
-  return path.join(app.getPath('userData'), 'prefs.json');
-}
-
-function getNightDateKey(d = new Date()) {
-  const y = d.getFullYear();
-  const mo = String(d.getMonth() + 1).padStart(2, '0');
-  const da = String(d.getDate()).padStart(2, '0');
-  return `${y}-${mo}-${da}`;
-}
-
-function loadSuitPrefs() {
-  try {
-    const p = getSuitPrefsPath();
-    if (fs.existsSync(p)) {
-      const parsed = JSON.parse(fs.readFileSync(p, 'utf8'));
-      if (parsed && typeof parsed.suit === 'string' && VALID_SUITS.has(parsed.suit)) {
-        state.suit = parsed.suit;
-      }
-      if (parsed && typeof parsed.nightPromptedDate === 'string') {
-        state.nightPromptedDate = parsed.nightPromptedDate;
-      }
-    }
-  } catch {}
-}
-
-function saveSuitPrefs() {
-  try {
-    const p = getSuitPrefsPath();
-    fs.mkdirSync(path.dirname(p), { recursive: true });
-    let prev = {};
-    if (fs.existsSync(p)) {
-      try { prev = JSON.parse(fs.readFileSync(p, 'utf8')) || {}; } catch {}
-    }
-    prev.suit = state.suit;
-    prev.nightPromptedDate = state.nightPromptedDate;
-    fs.writeFileSync(p, JSON.stringify(prev, null, 2), 'utf8');
-  } catch {}
-}
-
-function triggerNightCheckin(manual = false) {
-  if (shuttingDown || isHibernated || isFullscreenHidden) return;
-  if (webSaverActive) stopWebSaver(false);
-  closePanels();
-  state.nightMode = 'ask';
-  if (!manual) {
-    state.nightPromptedDate = getNightDateKey();
-    saveSuitPrefs();
-  }
-  setInteractive(true);
-  sendToRenderer('buddy:event', { type: 'night', phase: 'ask' });
-  pushState(true);
-}
-
-function setNightMode(mode) {
-  const valid = new Set(['none', 'ask', 'batman', 'bed']);
-  const next = valid.has(mode) ? mode : 'none';
-  if (next === 'ask') {
-    triggerNightCheckin(true);
-    return;
-  }
-  closePanels();
-  state.nightMode = next;
-  setInteractive(false);
-  sendToRenderer('buddy:event', { type: 'night', phase: next === 'none' ? 'wake' : next });
-  pushState(true);
-}
-
-function checkMidnightRoutine() {
-  if (shuttingDown || isHibernated || isFullscreenHidden) return;
-  const now = new Date();
-  const hour = now.getHours();
-
-  // Auto-retire Batman mode in the morning (5 AM+)
-  if (hour >= 5 && state.nightMode === 'batman') {
-    setNightMode('none');
-    return;
-  }
-
-  // After midnight (12:00 AM - 3:59 AM), prompt once per night when idle/free
-  if (hour >= 0 && hour < 4) {
-    const todayKey = getNightDateKey(now);
-    if (state.nightPromptedDate === todayKey) return;
-    if (state.nightMode !== 'none') return;
-    if (webSaverActive || state.pomo.active || state.aiOpen || state.suitsOpen || state.grabbed || state.dragActive) {
-      return;
-    }
-    triggerNightCheckin(false);
-  }
-}
-
-function handleNightPowerEvent(kind) {
-  if (kind === 'suspend') {
-    if (state.nightMode === 'ask') {
-      state.nightMode = 'none';
-      pushState(true);
-    }
-    return;
-  }
-  if (kind === 'wake') {
-    // Reopening the laptop lid after going to bed wakes Spidey right back up
-    if (state.nightMode === 'bed') {
-      setNightMode('none');
-    } else if (state.nightMode === 'batman' && new Date().getHours() >= 5) {
-      setNightMode('none');
-    }
-  }
-}
-
-function setSuit(id, { temporary = false } = {}) {
-  if (id === null && temporary) {
-    state.tempSuit = null;
-    pushState(true);
-    return true;
-  }
-  const clean = String(id || '').trim();
-  if (!VALID_SUITS.has(clean)) return false;
-  if (temporary) {
-    state.tempSuit = clean;
-  } else {
-    state.suit = clean;
-    state.tempSuit = null;
-    saveSuitPrefs();
-  }
-  pushState(true);
-  return true;
-}
+const {
+  VALID_SUITS,
+  getNightDateKey,
+  loadSuitPrefs,
+  saveSuitPrefs,
+  triggerNightCheckin,
+  setNightMode,
+  checkMidnightRoutine,
+  handleNightPowerEvent,
+  setSuit,
+} = createSuitsNight({
+  app,
+  state,
+  closePanels: () => closePanels(),
+  setInteractive: (v) => setInteractive(v),
+  sendToRenderer: (...args) => sendToRenderer(...args),
+  pushState: (force) => pushState(force),
+  isSuppressed: () => shuttingDown || isHibernated || isFullscreenHidden(),
+  isWebSaverActive: () => isWebSaverActive(),
+  stopWebSaver: (caught) => stopWebSaver(caught),
+});
 
 function closePanels() {
   state.menu = false;
@@ -1156,7 +713,6 @@ function closePanels() {
   state.spotifyOpen = false;
   state.suitsOpen = false;
   state.shelfOpen = false;
-  state.clipboardOpen = false;
   state.githubOpen = false;
   if (state.nightMode === 'ask') state.nightMode = 'none';
 }
@@ -1185,7 +741,6 @@ function setupIpc() {
     const metrics = await buildMetrics();
     sendToRenderer('buddy:metrics', metrics);
     pushState(true);
-    bus.emit('clipboard:sync');
     if (pendingBootWelcome) {
       const greeting = pendingBootWelcome;
       pendingBootWelcome = null;
@@ -1207,8 +762,6 @@ function setupIpc() {
     }
     bus.emit('shelf:action', { action, payload });
   });
-
-  ipcMain.on('buddy:clipboard-action', () => {});
 
   ipcMain.on('buddy:preset-action', (_event, name) => {
     closePanels();
@@ -1325,7 +878,7 @@ function setupIpc() {
         closeQwenBar();
         return;
       }
-      const opening = !(state.menu || state.pomoOpen || state.spotifyOpen || state.suitsOpen || state.shelfOpen || state.clipboardOpen || state.githubOpen);
+      const opening = !(state.menu || state.pomoOpen || state.spotifyOpen || state.suitsOpen || state.shelfOpen || state.githubOpen);
       closePanels();
       state.menu = opening;
       if (!opening) setInteractive(false);
@@ -1449,14 +1002,6 @@ function setupIpc() {
       state.githubOpen = opening;
       if (!opening) setInteractive(false);
       return pushState(true);
-    }
-
-    if (action === 'clipboard') {
-      const opening = !state.clipboardOpen;
-      closePanels();
-      state.clipboardOpen = opening;
-      if (!opening) setInteractive(false);
-      return pushState();
     }
 
     if (action === 'reset-mode') {
@@ -1629,8 +1174,6 @@ function setupBusHandlers() {
       hopDisplay(payload.value === 'primary' ? 'primary' : 'next').catch(() => {});
     } else if (payload.type === 'drag') {
       setDragState(Boolean(payload.active), payload.kind || 'file');
-    } else if (payload.type === 'clipboard' && typeof payload.action === 'string') {
-      bus.emit('clipboard:action', { action: payload.action });
     } else if (payload.type === 'suit') {
       if (payload.action === 'open') {
         closePanels();
@@ -1684,7 +1227,7 @@ function setupBusHandlers() {
 function startCursorLoop() {
   clearInterval(cursorInterval);
   cursorInterval = setInterval(() => {
-    if (!win || win.isDestroyed() || isFullscreenHidden) return;
+    if (!win || win.isDestroyed() || isFullscreenHidden()) return;
     if (
       !state.pomo.active &&
       !state.dragActive &&
@@ -1703,91 +1246,25 @@ function startCursorLoop() {
   }, 33);
 }
 
-const INNOCENT_WHISTLE_LINES = [
-  '♪ *whistles innocently* ♪',
-  'Web? What web?! ♪',
-  'Wasn’t me… just checking the ceiling!',
-  '♪ Nothing to see here… ♪',
-  'Just dusting for bugs… ♪',
-];
-
-function canAutoStartWebSaver() {
-  if (webSaverActive || shuttingDown || isHibernated || isFullscreenHidden) return false;
-  if (Date.now() < webSaverCooldownUntil) return false;
-  if (state.pomo.active || state.aiOpen || state.suitsOpen || state.grabbed || state.dragActive) return false;
-  if (state.agents.some((a) => a.status === 'waiting')) return false;
-  const threshold = Number(config.timers?.webSaverAfterSeconds ?? 300);
-  if (!Number.isFinite(threshold) || threshold <= 0) return false;
-  return powerMonitor.getSystemIdleTime() >= threshold;
-}
-
-function startWebSaver(manual = false) {
-  if (webSaverActive || shuttingDown || isHibernated || isFullscreenHidden) return;
-  webSaverActive = true;
-  clearTimeout(webSaverExprTimer);
-  if (process.platform === "darwin" && win && !win.isDestroyed()) { try { win.setVibrancy("popover", { animationDuration: 550 }); } catch {} }
-  closePanels();
-  setInteractive(false);
-  sendToRenderer('buddy:event', { type: 'web-saver', phase: 'start' });
-  pushState(true);
-
-  const armAt = Date.now() + (manual ? 1500 : 300);
-  let armed = false;
-  let startCursor = screen.getCursorScreenPoint();
-  let peakIdle = manual ? 0 : powerMonitor.getSystemIdleTime();
-
-  clearInterval(webSaverPoll);
-  webSaverPoll = setInterval(() => {
-    if (!webSaverActive || shuttingDown || isHibernated || isFullscreenHidden) {
-      clearInterval(webSaverPoll);
-      webSaverPoll = null;
-      return;
-    }
-    const now = Date.now();
-    if (!armed) {
-      if (now < armAt) return;
-      armed = true;
-      startCursor = screen.getCursorScreenPoint();
-      peakIdle = powerMonitor.getSystemIdleTime();
-      return;
-    }
-    const pt = screen.getCursorScreenPoint();
-    const moved = Math.hypot(pt.x - startCursor.x, pt.y - startCursor.y) > 8;
-    const curIdle = powerMonitor.getSystemIdleTime();
-    if (curIdle > peakIdle) peakIdle = curIdle;
-    const inputReset = manual
-      ? peakIdle >= 1 && curIdle < peakIdle
-      : curIdle < 2 || curIdle < peakIdle;
-
-    if (moved || inputReset) {
-      stopWebSaver(true);
-    }
-  }, 90);
-}
-
-function stopWebSaver(caught = true) {
-  if (!webSaverActive) return;
-  webSaverActive = false;
-  clearInterval(webSaverPoll);
-  if (process.platform === "darwin" && win && !win.isDestroyed()) { try { win.setVibrancy(null, { animationDuration: 260 }); win.setBackgroundColor("#00000000"); } catch {} }
-  webSaverPoll = null;
-  clearTimeout(webSaverExprTimer);
-  webSaverCooldownUntil = Date.now() + 15000;
-
-  if (caught) {
-    const line = INNOCENT_WHISTLE_LINES[Math.floor(Math.random() * INNOCENT_WHISTLE_LINES.length)];
-    setTemporaryExpression('shock', 1350);
-    webSaverExprTimer = setTimeout(() => {
-      if (!shuttingDown && !webSaverActive) {
-        setTemporaryExpression('sweat', 4750);
-      }
-    }, 1250);
-    sendToRenderer('buddy:event', { type: 'web-saver', phase: 'caught', line });
-  } else {
-    sendToRenderer('buddy:event', { type: 'web-saver', phase: 'abort' });
-  }
-  pushState(true);
-}
+const {
+  isWebSaverActive,
+  canAutoStartWebSaver,
+  startWebSaver,
+  stopWebSaver,
+} = createWebSaver({
+  getWin: () => win,
+  state,
+  config,
+  screen,
+  powerMonitor,
+  isSuppressed: () => shuttingDown || isHibernated || isFullscreenHidden(),
+  isShuttingDown: () => shuttingDown,
+  closePanels: () => closePanels(),
+  setInteractive: (v) => setInteractive(v),
+  sendToRenderer: (...args) => sendToRenderer(...args),
+  pushState: (force) => pushState(force),
+  setTemporaryExpression: (...args) => setTemporaryExpression(...args),
+});
 
 function startStatusLoop() {
   statusInterval = setInterval(() => {
@@ -1804,6 +1281,7 @@ function startStatusLoop() {
 }
 
 function triggerWelcomeRappel(greeting, force = false) {
+  if (!force && (isHibernated || isFullscreenHidden())) return;
   const now = Date.now();
   if (!force && now - lastGreetAt < 8000) return;
   lastGreetAt = now;
@@ -1820,11 +1298,11 @@ function triggerWelcomeRappel(greeting, force = false) {
 }
 
 function hibernateForSleep(reason = 'sleep') {
-  sessionStore?.markSleep(reason);
   if (isHibernated) return;
+  sessionStore?.markSleep(reason);
   stopWebSaver(false);
   isHibernated = true;
-  isFullscreenHidden = false;
+  setFullscreenHidden(false);
   closePanels();
   clearInterval(cursorInterval);
   clearInterval(statusInterval);
@@ -1853,17 +1331,17 @@ async function wakeFromSleep(reason = 'wake') {
   await syncDisplay();
   if (win && !win.isDestroyed()) {
     if (isTargetDisplayFullscreen()) {
-      isFullscreenHidden = true;
+      setFullscreenHidden(true);
       win.hide();
     } else {
-      isFullscreenHidden = false;
+      setFullscreenHidden(false);
       win.showInactive();
     }
   }
   sessionStore?.markActive();
 
-  // Trigger dramatic mid-screen rappel on actual lid-open resume or away >= 1 minute.
-  if (reason === 'resume' || (greeting && greeting.awayMs >= 60000)) {
+  // Trigger mid-screen rappel only on real wake from hibernation when not hidden in fullscreen.
+  if (wasHibernated && !isFullscreenHidden() && (reason === 'resume' || (greeting && greeting.awayMs >= 60000))) {
     setTimeout(() => triggerWelcomeRappel(greeting), 450);
   }
   console.log(`[Power] Woke up (${reason})`);
@@ -1946,6 +1424,34 @@ async function init() {
       checkMidnightRoutine();
     }
   }, 60000);
+
+  const updater = createUpdater({
+    currentVersion: pkg.version || '0.2.0',
+    dialog,
+    shell,
+    talk: (...args) => talk(...args),
+  });
+  updater.startAutoCheck();
+
+  const trayCtrl = createTray({
+    app,
+    Tray,
+    Menu,
+    nativeImage,
+    version: pkg.version || '0.2.0',
+    onOpenPanel: (panel) => {
+      closePanels();
+      if (panel === 'suits') state.suitsOpen = true;
+      else if (panel === 'shelf') state.shelfOpen = true;
+      else if (panel === 'pomo') state.pomoOpen = true;
+      setInteractive(true);
+      pushState(true);
+    },
+    onHopDisplay: () => hopDisplay('next').catch(() => {}),
+    onCheckUpdates: () => updater.checkForUpdates({ manual: true }),
+    onQuit: () => quitCleanly(),
+  });
+  trayCtrl.initTray();
 
   startStatusLoop();
   startCursorLoop();

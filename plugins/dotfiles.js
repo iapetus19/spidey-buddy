@@ -76,7 +76,7 @@ module.exports = {
 
     // Light fallback check so mode/workspace works even before aerospace.toml hooks are wired.
     const pollMode = async () => {
-      if (this._destroyed || !ctx.aerospace?.isAvailable()) return;
+      if (this._destroyed || !ctx.aerospace?.isLikelyRunning()) return;
       const [mode, ws] = await Promise.all([
         ctx.aerospace.getCurrentMode(),
         ctx.aerospace.getFocusedWorkspace(),

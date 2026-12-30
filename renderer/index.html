@@ -3,9 +3,16 @@
 <head>
   <meta charset="utf-8">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://i.scdn.co https://mosaic.scdn.co;">
-  <link rel="stylesheet" href="./styles.css">
-  <link rel="stylesheet" href="./qwen-bar.css">
-  <link rel="stylesheet" href="./theme.css">
+  <link rel="stylesheet" href="./styles/tokens.css">
+  <link rel="stylesheet" href="./styles/base.css">
+  <link rel="stylesheet" href="./styles/buddy.css">
+  <link rel="stylesheet" href="./styles/suits-fx.css">
+  <link rel="stylesheet" href="./styles/night-weather-fx.css">
+  <link rel="stylesheet" href="./styles/radial.css">
+  <link rel="stylesheet" href="./styles/widgets.css">
+  <link rel="stylesheet" href="./styles/panels.css">
+  <link rel="stylesheet" href="./styles/qwen-bar.css">
+  <link rel="stylesheet" href="./styles/theme.css">
   <title></title>
 </head>
 <body data-expr="neutral">
@@ -345,27 +352,6 @@
         
 
         
-
-        <div id="clipboard-panel" class="hit glass-panel">
-          <div class="panel-header">
-            <span>Clipboard Guardian</span>
-            <button class="panel-close" data-c="close-panels" aria-label="Close">×</button>
-          </div>
-          <div class="clip-grid">
-            <button class="mini-btn" data-clip="json">Format JSON</button>
-            <button class="mini-btn" data-clip="clean-url">Clean URL</button>
-            <button class="mini-btn" data-clip="curl-to-fetch">cURL → fetch</button>
-            <button class="mini-btn" data-clip="jwt">Decode JWT</button>
-            <button class="mini-btn" data-clip="base64-decode">Base64 Dec</button>
-            <button class="mini-btn" data-clip="base64-encode">Base64 Enc</button>
-            <button class="mini-btn clip-wide" data-clip="timestamp">Unix Timestamp ↔ Local Date</button>
-          </div>
-          <div class="clip-hist-head">
-            <span>Recent Copies (10)</span>
-            <button class="mini-btn danger" id="clip-history-clear">Clear</button>
-          </div>
-          <div id="clip-history-list"></div>
-        </div>
 
         
 
@@ -887,16 +873,17 @@
       </div>
     </div>
   </div>
-  <script src="./suits.js"></script>
-  <script src="./character.js"></script>
-  <script src="./physics.js"></script>
-  <script src="./web-saver.js"></script>
-  <script src="./animator.js"></script>
-  <script src="./spotify-ui.js"></script>
-  <script src="./extras-ui.js"></script>
-  <script src="./suits-ui.js"></script>
-  <script src="./night-ui.js"></script>
-  <script src="./weather-ui.js"></script>
-  <script src="./qwen-bar.js"></script>
+  <script src="./js/suits.js"></script>
+  <script src="./js/character.js"></script>
+  <script src="./js/physics.js"></script>
+  <script src="./js/web-saver.js"></script>
+  <script src="./js/animator.js"></script>
+  <script src="./js/modals.js"></script>
+  <script src="./js/spotify-ui.js"></script>
+  <script src="./js/extras-ui.js"></script>
+  <script src="./js/suits-ui.js"></script>
+  <script src="./js/night-ui.js"></script>
+  <script src="./js/weather-ui.js"></script>
+  <script src="./js/qwen-bar.js"></script>
 </body>
 </html>

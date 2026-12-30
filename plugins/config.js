@@ -7,7 +7,7 @@ module.exports = {
     requireOptionToClick: false,
   },
   ui: {
-    fallbackBarHeight: 32,
+    fallbackBarHeight: 0,
     edgePadding: 20,
     hangThreadLength: 30,
     defaultPosture: 'hang',
@@ -26,10 +26,6 @@ module.exports = {
     maxInlineImageBytes: 20 * 1024 * 1024,
     webpQuality: 82,
     dragWatchEnabled: true,
-  },
-  clipboard: {
-    maxHistory: 10,
-    pollIntervalMs: 1500,
   },
   spotify: {
     activeIntervalMs: 2000,
@@ -112,7 +108,6 @@ module.exports = {
     spotify: { enabled: true, priority: 54 },
     terminal: { enabled: true, priority: 52 },
     agents: { enabled: true, priority: 50 },
-    clipboard: { enabled: false, priority: 48 },
     vitals: { enabled: true, priority: 40 },
     wellness: { enabled: true, priority: 35 },
     weather: { enabled: true, priority: 32 },

@@ -15,8 +15,6 @@ contextBridge.exposeInMainWorld('buddy', {
     ipcRenderer.send('buddy:pomo-action', String(action), payload ?? null),
   shelfAction: (action, payload) =>
     ipcRenderer.send('buddy:shelf-action', String(action), payload ?? null),
-  clipboardAction: (action, payload) =>
-    ipcRenderer.send('buddy:clipboard-action', String(action), payload ?? null),
   presetAction: (name) => ipcRenderer.send('buddy:preset-action', String(name)),
   openExternal: (url) => ipcRenderer.send('buddy:open-external', String(url)),
   spotifyAction: (action) => ipcRenderer.send('buddy:spotify-action', String(action)),
@@ -42,6 +40,5 @@ contextBridge.exposeInMainWorld('buddy', {
   onDrag: (fn) => subscribe('buddy:drag', fn),
   onAi: (fn) => subscribe('buddy:ai', fn),
   onWelcome: (fn) => subscribe('buddy:welcome', fn),
-  onClipboardHistory: (fn) => subscribe('buddy:clipboard-history', fn),
   onCompressRequest: (fn) => subscribe('buddy:compress-request', fn),
 });

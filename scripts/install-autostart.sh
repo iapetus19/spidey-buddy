@@ -3,7 +3,7 @@ set -euo pipefail
 
 APP_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 ELECTRON_BIN="$APP_DIR/node_modules/electron/dist/Electron.app/Contents/MacOS/Electron"
-PLIST_PATH="$HOME/Library/LaunchAgents/com.priyanshu.desktop-buddy.plist"
+PLIST_PATH="$HOME/Library/LaunchAgents/com.spidey.desktop-buddy.plist"
 
 if [[ ! -x "$ELECTRON_BIN" ]]; then
   echo "Electron binary not found at: $ELECTRON_BIN"
@@ -19,7 +19,7 @@ cat <<PLIST > "$PLIST_PATH"
 <plist version="1.0">
 <dict>
   <key>Label</key>
-  <string>com.priyanshu.desktop-buddy</string>
+  <string>com.spidey.desktop-buddy</string>
   <key>ProgramArguments</key>
   <array>
     <string>$ELECTRON_BIN</string>
@@ -47,7 +47,7 @@ PLIST
 # Stop any older LaunchAgent instance cleanly, then start the new one
 launchctl bootout "gui/$(id -u)" "$PLIST_PATH" 2>/dev/null || true
 launchctl bootstrap "gui/$(id -u)" "$PLIST_PATH"
-launchctl kickstart -k "gui/$(id -u)/com.priyanshu.desktop-buddy"
+launchctl kickstart -k "gui/$(id -u)/com.spidey.desktop-buddy"
 
 echo "Installed & started auto-launch agent:"
 echo "  $PLIST_PATH"

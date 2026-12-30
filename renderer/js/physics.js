@@ -95,7 +95,8 @@
 
     setFrame(frame, barHeight, threadLength = 30, crawlSpeed = 92) {
       this.frame = { ...frame };
-      this.barHeight = Math.max(0, Number(barHeight) || 32);
+      const nextBar = Number(barHeight);
+      this.barHeight = Number.isFinite(nextBar) && nextBar >= 0 ? nextBar : 32;
       const baseLen = Math.max(18, Number(threadLength) || 30);
       this.defaultHangThread = baseLen;
       if (!this.greetTimer) {

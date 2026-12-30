@@ -59,7 +59,7 @@ module.exports = {
       }
 
       // Tile windows onto preferred AeroSpace workspaces shortly after apps appear
-      if (workspaceTargets.length > 0 && ctx.aerospace?.isAvailable()) {
+      if (workspaceTargets.length > 0 && ctx.aerospace?.isLikelyRunning()) {
         setTimeout(async () => {
           try {
             const wins = await ctx.aerospace.listWindows();

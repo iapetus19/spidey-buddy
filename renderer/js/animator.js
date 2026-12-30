@@ -38,7 +38,6 @@
   const shelfPasteEl = document.getElementById('shelf-paste');
   const shelfClearEl = document.getElementById('shelf-clear');
   const shelfBadgeEl = document.getElementById('shelf-badge');
-  const clipboardPanelEl = document.getElementById('clipboard-panel');
   const petEl = document.getElementById('pet');
 
   const spidey = new window.SpideyCharacter(petEl);
@@ -110,7 +109,6 @@
     menu: false,
     pomoOpen: false,
     shelfOpen: false,
-    clipboardOpen: false,
     flowPrompt: false,
     aiOpen: false,
     grabbed: false,
@@ -164,11 +162,12 @@
       state.menu ||
         state.pomoOpen ||
         state.spotifyOpen ||
+        state.suitsOpen ||
         state.githubOpen ||
         state.shelfOpen ||
-        state.clipboardOpen ||
         state.flowPrompt ||
-        state.aiOpen
+        state.aiOpen ||
+        state.nightMode === 'ask'
     );
   }
 
@@ -1086,7 +1085,6 @@
 
     sayEl.textContent = next.say || '';
     shelfPanelEl.style.display = next.shelfOpen ? 'block' : 'none';
-    clipboardPanelEl.style.display = next.clipboardOpen ? 'block' : 'none';
     renderPomoPanel();
 
     flowPromptEl.style.display = next.flowPrompt ? 'block' : 'none';
@@ -1449,12 +1447,6 @@
 
   document.addEventListener('click', (e) => {
     if (suppressNextClick) return;
-    const clipEl = e.target instanceof Element ? e.target.closest('[data-clip]') : null;
-    if (clipEl) {
-      window.buddy.clipboardAction(clipEl.dataset.clip);
-      return;
-    }
-
     const actionEl = e.target instanceof Element ? e.target.closest('[data-c]') : null;
     if (!actionEl) return;
     if (metrics.requireOptionToClick && !anyPanelOpen() && !e.altKey) return;
@@ -1736,41 +1728,4 @@
   renderPomoPresets();
   buildRadialMenu();
   window.buddy.ready();
-})();
-
-(() => {
-  const backdrop = document.getElementById('panel-backdrop');
-  const panelIds = ['flow-prompt', 'pomo-panel', 'shelf-panel', 'github-panel'];
-
-  function isPanelVisible(el) {
-    if (!el) return false;
-    return window.getComputedStyle(el).display !== 'none';
-  }
-
-  function syncBackdrop() {
-    if (!backdrop) return;
-    const anyOpen = panelIds.some((id) => isPanelVisible(document.getElementById(id)));
-    backdrop.classList.toggle('open', anyOpen);
-  }
-
-  backdrop?.addEventListener('click', (e) => {
-    e.stopPropagation();
-    window.buddy.pick('close-panels');
-  });
-
-  window.addEventListener('keydown', (e) => {
-    if (e.key !== 'Escape') return;
-    if (panelIds.some((id) => isPanelVisible(document.getElementById(id)))) {
-      e.preventDefault();
-      window.buddy.pick('close-panels');
-    }
-  });
-
-  const observer = new MutationObserver(syncBackdrop);
-  for (const id of panelIds) {
-    const el = document.getElementById(id);
-    if (el) observer.observe(el, { attributes: true, attributeFilter: ['class', 'style'] });
-  }
-  window.buddy?.onState?.(() => setTimeout(syncBackdrop, 0));
-  syncBackdrop();
 })();
