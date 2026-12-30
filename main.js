@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Menu, globalShortcut, screen, powerMonitor, ipcMain, shell } = require('electron');
+const { app, BrowserWindow, Menu, Tray, nativeImage, dialog, globalShortcut, screen, powerMonitor, ipcMain, shell } = require('electron');
 const { execFile, spawn } = require('child_process');
 const fs = require('fs');
 const path = require('path');
@@ -17,6 +17,9 @@ const { createSuitsNight } = require('./main/suits-night');
 const { createFullscreen } = require('./main/fullscreen');
 const { createWebSaver } = require('./main/web-saver');
 const { createDragSnag } = require('./main/drag-snag');
+const { createUpdater } = require('./main/updater');
+const { createTray } = require('./main/tray');
+const pkg = require('./package.json');
 
 // Never let an uncaught error spawn a blocking Electron modal behind the fullscreen overlay.
 function handleSafeMainError(kind, err) {
@@ -1401,6 +1404,34 @@ async function init() {
       checkMidnightRoutine();
     }
   }, 60000);
+
+  const updater = createUpdater({
+    currentVersion: pkg.version || '0.2.0',
+    dialog,
+    shell,
+    talk: (...args) => talk(...args),
+  });
+  updater.startAutoCheck();
+
+  const trayCtrl = createTray({
+    app,
+    Tray,
+    Menu,
+    nativeImage,
+    version: pkg.version || '0.2.0',
+    onOpenPanel: (panel) => {
+      closePanels();
+      if (panel === 'suits') state.suitsOpen = true;
+      else if (panel === 'shelf') state.shelfOpen = true;
+      else if (panel === 'pomo') state.pomoOpen = true;
+      setInteractive(true);
+      pushState(true);
+    },
+    onHopDisplay: () => hopDisplay('next').catch(() => {}),
+    onCheckUpdates: () => updater.checkForUpdates({ manual: true }),
+    onQuit: () => quitCleanly(),
+  });
+  trayCtrl.initTray();
 
   startStatusLoop();
   startCursorLoop();
