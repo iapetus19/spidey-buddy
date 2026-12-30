@@ -1090,6 +1090,8 @@
     flowPromptEl.style.display = next.flowPrompt ? 'block' : 'none';
     flowTitleEl.textContent = 'Focus block done — keep going or rest?';
 
+    lastInteractive = null;
+    if (anyPanelOpen()) setInteractive(true);
     backdropEl.classList.toggle('open', Boolean(next.menu || next.spotifyOpen));
     if (next.menu) {
       if (!wasMenuOpen) {
@@ -1389,7 +1391,7 @@
       const blockedByLock = Boolean(hit && optionLock && !e.altKey);
 
       anchorEl.classList.toggle('is-ghost', blockedByLock);
-      setInteractive(Boolean(state.menu || state.spotifyOpen || state.aiOpen || (hit && (!optionLock || e.altKey))));
+      setInteractive(Boolean(anyPanelOpen() || (hit && (!optionLock || e.altKey))));
 
       const overBuddy = Boolean(e.target instanceof Element && e.target.closest('#buddy-anchor'));
       if (overBuddy) {
@@ -1426,7 +1428,7 @@
     clearTimeout(hoverLeaveTimer);
     isHovered = false;
     renderHoverCloud();
-    if (!dragActive && !state.menu && !state.aiOpen && !grabbing) setInteractive(false);
+    if (!dragActive && !anyPanelOpen() && !grabbing) setInteractive(false);
   });
 
   backdropEl.addEventListener('click', (e) => {

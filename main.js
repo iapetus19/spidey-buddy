@@ -244,16 +244,21 @@ function resolveTargetDisplay() {
   return { display: chosen, index, count: all.length, isPrimary: chosen.id === primary.id };
 }
 
+let qwenOpenedAt = 0;
+
 function openQwenBar() {
-  if (!win || win.isDestroyed()) return;
+  if (!win || win.isDestroyed() || isFullscreenHidden() || isHibernated || shuttingDown) return;
   closePanels();
   state.aiOpen = true;
+  qwenOpenedAt = Date.now();
   win.setFocusable(true);
   lastInteractive = true;
   win.setIgnoreMouseEvents(false);
+  app.focus({ steal: true });
+  win.show();
   win.focus();
   sendToRenderer('buddy:ai', { open: true, model: config.ai?.model || 'qwen3.5:9b' });
-  pushState();
+  pushState(true);
 }
 
 function closeQwenBar() {
@@ -266,7 +271,7 @@ function closeQwenBar() {
   lastInteractive = false;
   win.setIgnoreMouseEvents(true, { forward: true });
   sendToRenderer('buddy:ai', { open: false, busy: false });
-  pushState();
+  pushState(true);
 }
 
 function findBinary(name, extraPaths = []) {
@@ -733,6 +738,7 @@ function closePanels() {
   state.suitsOpen = false;
   state.shelfOpen = false;
   state.githubOpen = false;
+  state.flowPrompt = false;
   if (state.nightMode === 'ask') state.nightMode = 'none';
 }
 
@@ -872,7 +878,8 @@ function setupIpc() {
       } else if (payload?.snappedNotch) {
         setTemporaryExpression('happy', 1500);
       }
-      pushState();
+      if (!hasOpenPanel()) setInteractive(false, true);
+      pushState(true);
       return;
     }
 
@@ -897,17 +904,17 @@ function setupIpc() {
         closeQwenBar();
         return;
       }
-      const opening = !(state.menu || state.pomoOpen || state.spotifyOpen || state.suitsOpen || state.shelfOpen || state.githubOpen);
+      const opening = !(state.menu || state.pomoOpen || state.spotifyOpen || state.suitsOpen || state.shelfOpen || state.githubOpen || state.flowPrompt);
       closePanels();
       state.menu = opening;
-      setInteractive(opening, opening);
-      return pushState();
+      setInteractive(opening, true);
+      return pushState(true);
     }
 
     if (action === 'close-panels') {
       closePanels();
-      setInteractive(false);
-      return pushState();
+      setInteractive(false, true);
+      return pushState(true);
     }
 
     if (action === 'qwen') {
@@ -919,7 +926,7 @@ function setupIpc() {
       const opening = !state.pomoOpen;
       closePanels();
       state.pomoOpen = opening;
-      if (!opening) setInteractive(false);
+      setInteractive(opening, true);
       return pushState(true);
     }
 
@@ -927,7 +934,7 @@ function setupIpc() {
       const opening = !state.spotifyOpen;
       closePanels();
       state.spotifyOpen = opening;
-      if (!opening) setInteractive(false);
+      setInteractive(opening, true);
       return pushState(true);
     }
 
@@ -935,7 +942,7 @@ function setupIpc() {
       const opening = !state.suitsOpen;
       closePanels();
       state.suitsOpen = opening;
-      setInteractive(opening);
+      setInteractive(opening, true);
       return pushState(true);
     }
 
@@ -1011,15 +1018,15 @@ function setupIpc() {
       const opening = !state.shelfOpen;
       closePanels();
       state.shelfOpen = opening;
-      if (!opening) setInteractive(false);
-      return pushState();
+      setInteractive(opening, true);
+      return pushState(true);
     }
 
     if (action === 'github') {
       const opening = !state.githubOpen;
       closePanels();
       state.githubOpen = opening;
-      if (!opening) setInteractive(false);
+      setInteractive(opening, true);
       return pushState(true);
     }
 
@@ -1195,9 +1202,10 @@ function setupBusHandlers() {
       setDragState(Boolean(payload.active), payload.kind || 'file');
     } else if (payload.type === 'suit') {
       if (payload.action === 'open') {
+        if (state.aiOpen) closeQwenBar();
         closePanels();
         state.suitsOpen = true;
-        setInteractive(true);
+        setInteractive(true, true);
         pushState(true);
       } else if (payload.action === 'reset') {
         setSuit(null, { temporary: true });
@@ -1226,9 +1234,11 @@ function setupBusHandlers() {
       }
     } else if (payload.type === 'shelf') {
       if (payload.open === true || payload.open === false) {
+        if (state.aiOpen) closeQwenBar();
         closePanels();
         state.shelfOpen = payload.open;
-        pushState();
+        setInteractive(payload.open, true);
+        pushState(true);
       }
     } else if (payload.type === 'focus') {
       const act = payload.action || 'start';
@@ -1391,6 +1401,11 @@ async function init() {
 
   const metrics = await buildMetrics();
   await createWindow(metrics);
+  win.on('blur', () => {
+    if (state.aiOpen && Date.now() - qwenOpenedAt > 180) {
+      closeQwenBar();
+    }
+  });
   win.showInactive();
 
   registerCommandShortcut();
@@ -1459,11 +1474,12 @@ async function init() {
     nativeImage,
     version: pkg.version || '0.2.0',
     onOpenPanel: (panel) => {
+      if (state.aiOpen) closeQwenBar();
       closePanels();
       if (panel === 'suits') state.suitsOpen = true;
       else if (panel === 'shelf') state.shelfOpen = true;
       else if (panel === 'pomo') state.pomoOpen = true;
-      setInteractive(true);
+      setInteractive(true, true);
       pushState(true);
     },
     onHopDisplay: () => hopDisplay('next').catch(() => {}),

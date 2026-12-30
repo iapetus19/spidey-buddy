@@ -154,6 +154,8 @@ Tool execution is split into two strict tiers:
 
 ## Controls and Menu Bar
 
+![Radial menu and Spotify mini controller](./docs/media/radial-menu.png)
+
 | Action | Trigger |
 | --- | --- |
 | Open radial menu | Click Spidey |
