@@ -1,0 +1,332 @@
+/* Invisible backdrop only while radial menu is open — clicking outside closes menu cleanly */
+#menu-backdrop {
+  position: fixed;
+  inset: 0;
+  display: none;
+  background: transparent;
+  z-index: 6;
+  pointer-events: auto;
+}
+
+#menu-backdrop.open {
+  display: block;
+}
+
+/* 6-Wedge Frosted Radial Pie Menu */
+#radial-menu {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 224px;
+  height: 224px;
+  margin-left: -112px;
+  margin-top: -112px;
+  z-index: 7;
+  display: none;
+  pointer-events: none;
+  transform: scale(0.84);
+  opacity: 0;
+  transition: transform 170ms cubic-bezier(0.22, 1.35, 0.36, 1), opacity 140ms ease;
+}
+
+#radial-menu.open {
+  display: block;
+  transform: scale(1);
+  opacity: 1;
+}
+
+#radial-glass-bg {
+  position: absolute;
+  inset: 6px;
+  border-radius: 50%;
+  background: rgba(18, 20, 28, 0.56);
+  backdrop-filter: blur(26px) saturate(170%);
+  -webkit-backdrop-filter: blur(26px) saturate(170%);
+  box-shadow:
+    0 18px 46px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+  pointer-events: none;
+}
+
+#radial-svg {
+  position: relative;
+  width: 224px;
+  height: 224px;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.radial-wedge {
+  fill: rgba(255, 255, 255, 0.06);
+  stroke: rgba(255, 255, 255, 0.16);
+  stroke-width: 1;
+  cursor: pointer;
+  pointer-events: auto;
+  transition: fill 120ms ease, stroke 120ms ease;
+}
+
+.radial-wedge:hover {
+  fill: rgba(255, 255, 255, 0.22);
+  stroke: rgba(255, 255, 255, 0.42);
+}
+
+.radial-wedge.active {
+  fill: rgba(56, 189, 248, 0.28);
+  stroke: rgba(125, 211, 252, 0.55);
+}
+
+.radial-wedge.danger:hover {
+  fill: rgba(226, 54, 54, 0.48);
+  stroke: rgba(252, 165, 165, 0.6);
+}
+
+.radial-label {
+  fill: rgba(248, 250, 255, 0.94);
+  font-size: 10.5px;
+  font-weight: 600;
+  text-anchor: middle;
+  dominant-baseline: middle;
+  pointer-events: none;
+  letter-spacing: 0.01em;
+}
+
+.radial-sub {
+  fill: rgba(203, 213, 225, 0.72);
+  font-size: 8.5px;
+  font-weight: 600;
+  text-anchor: middle;
+  dominant-baseline: middle;
+  pointer-events: none;
+}
+
+#radial-center {
+  fill: rgba(18, 20, 28, 0.88);
+  stroke: rgba(255, 255, 255, 0.22);
+  stroke-width: 1.2;
+  cursor: pointer;
+  pointer-events: auto;
+  transition: fill 120ms ease;
+}
+
+#radial-center:hover {
+  fill: rgba(40, 44, 58, 0.94);
+}
+
+#radial-hint {
+  fill: #f8fafc;
+  font-size: 10px;
+  font-weight: 600;
+  text-anchor: middle;
+  dominant-baseline: middle;
+  pointer-events: none;
+}
+
+/* radial-z-fix */
+#menu-backdrop { z-index: 10 !important; }
+#spotify-card { z-index: 11 !important; }
+#radial-menu { z-index: 12 !important; }
+
+/* ---- Retro Spider-Man Game Radial Wheel Overhaul ---- */
+#radial-menu {
+  width: 280px;
+  height: 280px;
+  margin-left: -140px;
+  margin-top: -140px;
+}
+
+#radial-svg {
+  width: 280px;
+  height: 280px;
+}
+
+#radial-glass-bg {
+  inset: 7px;
+  background: radial-gradient(circle at 50% 42%, rgba(40, 40, 40, 0.84), rgba(24, 26, 27, 0.92));
+  box-shadow:
+    0 22px 56px rgba(0, 0, 0, 0.68),
+    0 0 0 1px rgba(215, 153, 33, 0.36),
+    inset 0 1px 0 rgba(235, 219, 178, 0.16),
+    inset 0 0 22px rgba(0, 0, 0, 0.5);
+}
+
+.radial-wedge {
+  fill: rgba(235, 219, 178, 0.045);
+  stroke: rgba(235, 219, 178, 0.16);
+  stroke-width: 1;
+  transition: fill 130ms ease, stroke 130ms ease;
+}
+
+.radial-item:hover .radial-wedge {
+  fill: rgba(214, 93, 14, 0.28);
+  stroke: rgba(254, 128, 25, 0.85);
+}
+
+.radial-item.active .radial-wedge {
+  fill: rgba(104, 157, 106, 0.26);
+  stroke: rgba(142, 192, 124, 0.78);
+}
+
+.radial-item.danger:hover .radial-wedge {
+  fill: rgba(204, 36, 29, 0.36);
+  stroke: rgba(251, 73, 52, 0.85);
+}
+
+.radial-icon {
+  pointer-events: none;
+  color: #fabd2f;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.8));
+  transition: color 130ms ease, filter 130ms ease;
+}
+
+.radial-icon .sp-fill {
+  fill: currentColor;
+}
+
+.radial-icon .sp-stroke {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.55;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.radial-icon .sp-thick {
+  stroke-width: 1.85;
+}
+
+.radial-icon .sp-sharp {
+  stroke-linejoin: miter;
+  stroke-miterlimit: 3;
+}
+
+.radial-item:hover .radial-icon {
+  color: #fbf1c7;
+  filter: drop-shadow(0 0 6px rgba(254, 128, 25, 0.85));
+}
+
+.radial-item.active .radial-icon {
+  color: #8ec07c;
+}
+
+.radial-item.danger:hover .radial-icon {
+  color: #fbf1c7;
+  filter: drop-shadow(0 0 6px rgba(251, 73, 52, 0.85));
+}
+
+.radial-label {
+  font-size: 10.6px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  fill: #ebdbb2;
+  transition: fill 130ms ease;
+}
+
+.radial-item:hover .radial-label {
+  fill: #fbf1c7;
+}
+
+.radial-sub {
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  font-size: 7.4px;
+  font-weight: 600;
+  fill: #a89984;
+  letter-spacing: 0.01em;
+}
+
+.radial-item:hover .radial-sub {
+  fill: #fabd2f;
+}
+
+.radial-item.active .radial-sub {
+  fill: #8ec07c;
+}
+
+#radial-center {
+  fill: url(#radial-hub-grad);
+  stroke: rgba(235, 219, 178, 0.24);
+  stroke-width: 1.35;
+  transition: stroke 140ms ease, filter 140ms ease;
+}
+
+#radial-center:hover {
+  stroke: rgba(254, 128, 25, 0.9);
+  filter: drop-shadow(0 0 8px rgba(214, 93, 14, 0.45));
+}
+
+#radial-hub-dial {
+  transform-origin: 112px 112px;
+  transition: stroke 150ms ease, transform 220ms ease;
+}
+
+#radial-menu.has-hint #radial-hub-dial {
+  stroke: rgba(254, 128, 25, 0.95);
+  transform: rotate(30deg);
+}
+
+#radial-hint {
+  fill: #ebdbb2;
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
+  transition: font-size 120ms ease, fill 120ms ease;
+}
+
+#radial-menu.has-hint #radial-hint {
+  font-size: 8.2px;
+  fill: #fabd2f;
+}
+
+/* ---- OG Rotating Gear + Vibration + Fixed Screen-Centered Dialogs ---- */
+/* Restore centered '×' in the OG hub (overrides Phase 1 SUITS micro-label styling) */
+#radial-suit-icon {
+  display: none !important;
+}
+
+#radial-hint {
+  font-size: 14px !important;
+  letter-spacing: 0 !important;
+  fill: #ebdbb2 !important;
+  transform: none !important;
+  transition: font-size 120ms ease, fill 120ms ease;
+}
+
+#radial-menu.has-hint #radial-hint {
+  font-size: 8.2px !important;
+  letter-spacing: 0.01em !important;
+  fill: #fabd2f !important;
+  transform: none !important;
+}
+
+#radial-center:hover ~ #radial-hub-vibe #radial-hint,
+#radial-hub:hover #radial-hint {
+  fill: #fe8019 !important;
+}
+
+/* Continuous OG roulette gear rotation (slow, steady — no hover speed-snap or screen shake) */
+#radial-gear-rotor,
+#radial-gear-inner {
+  transform-box: view-box;
+  transform-origin: 112px 112px;
+}
+
+#radial-menu.open #radial-gear-rotor {
+  animation: radial-gear-spin 30s linear infinite;
+}
+
+#radial-menu.open #radial-gear-inner {
+  animation: radial-gear-spin 46s linear infinite reverse;
+}
+
+#radial-menu.open.has-hint #radial-hub-dial,
+#radial-menu.open #radial-hub:hover #radial-hub-dial {
+  stroke: rgba(254, 128, 25, 0.98);
+  filter: drop-shadow(0 0 6px rgba(254, 128, 25, 0.55));
+}
+
+@keyframes radial-gear-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}

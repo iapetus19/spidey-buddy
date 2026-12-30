@@ -1,36 +1,4 @@
-/* Desktop Buddy — Matched to SketchyBar (Warm Espresso) + WezTerm + VS Code */
-:root {
-  --bg: #1c1614;          /* BAR_COLOR */
-  --bg-well: #231917;     /* BLACK */
-  --surface: #2a211e;     /* POPUP_BACKGROUND_COLOR */
-  --surface-hi: #2e2522;  /* BACKGROUND_1 */
-
-  --fg: #faf0e4;          /* WHITE */
-  --fg-sand: #f5dec2;     /* ICE_BLUE */
-  --fg-dim: #bfb0a3;
-  --fg-muted: #8c7a70;    /* GREY */
-
-  --accent: #f6bd60;      /* YELLOW — Arc/SketchyBar amber */
-  --accent-bg: rgba(246, 189, 96, 0.14);
-  --accent-line: rgba(246, 189, 96, 0.55);
-  --accent-fg: #231917;
-
-  --red: #e05a47;         /* RED */
-  --green: #8ab17d;       /* GREEN */
-  --orange: #f2845c;      /* ORANGE */
-  --terra: #eb6f45;       /* BLUE / terracotta */
-  --rose: #d48c70;        /* MAGENTA */
-
-  --line: rgba(250, 240, 228, 0.10);
-  --line-strong: rgba(250, 240, 228, 0.18);
-
-  --r: 6px;               /* Matches sketchybar space corner_radius=6 (try 0px or 4px) */
-  --r-sm: 4px;
-  --shadow: 0 10px 28px rgba(0, 0, 0, 0.48);
-
-  --font-ui: 'SF Pro Display', 'SF Pro Text', -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-mono: 'Geist Mono', 'Hack Nerd Font Mono', 'SF Mono', ui-monospace, Menlo, monospace;
-}
+/* Matte Warm-Espresso UI Skin (consumes tokens.css) */
 
 body {
   font-family: var(--font-ui);

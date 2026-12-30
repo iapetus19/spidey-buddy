@@ -1,0 +1,73 @@
+/* Data-driven suit palette tokens on #pet (Venom Pomodoro still overrides when data-expr="venom") */
+body:not([data-expr='venom']) #pet .suit-red {
+  fill: var(--suit-primary, #e23636);
+}
+body:not([data-expr='venom']) #pet .suit-blue {
+  fill: var(--suit-secondary, #1e5aa8);
+}
+body:not([data-expr='venom']) #pet .suit-red-dark {
+  fill: var(--suit-primary-dark, #be2828);
+}
+body:not([data-expr='venom']) #pet .suit-blue-dark {
+  fill: var(--suit-secondary-dark, #174684);
+}
+body:not([data-expr='venom']) #pet .suit-blue-stroke {
+  stroke: var(--suit-secondary, #1e5aa8);
+}
+body:not([data-expr='venom']) #pet .suit-web {
+  stroke: var(--suit-web, #301014);
+  opacity: var(--suit-web-opacity, 0.45);
+}
+body:not([data-expr='venom']) #pet .suit-emblem {
+  fill: var(--suit-emblem, #181822);
+  stroke: var(--suit-emblem, #181822);
+}
+body:not([data-expr='venom']) #pet .suit-shine {
+  fill: var(--suit-shine, #ff8a8a);
+}
+
+/* Suit-tinted lenses on standard expressions */
+body:not([data-expr='venom']) #pet #spidey-lenses .expr[data-expr='neutral'] path,
+body:not([data-expr='venom']) #pet #spidey-lenses .expr[data-expr='happy'] path,
+body:not([data-expr='venom']) #pet #spidey-lenses .expr[data-expr='focused'] path,
+body:not([data-expr='venom']) #pet #spidey-lenses .expr[data-expr='sleepy'] path:not(:last-child),
+body:not([data-expr='venom']) #pet #spidey-lenses .expr[data-expr='sweat'] path,
+body:not([data-expr='venom']) #pet #spidey-lenses .expr[data-expr='celebrate'] path,
+body:not([data-expr='venom']) #pet #spidey-lenses .expr[data-expr='music'] path,
+body:not([data-expr='venom']) #pet #spidey-lenses .expr[data-expr='shock'] ellipse:nth-child(-n+2) {
+  fill: var(--suit-lens-fill, #ffffff);
+  stroke: var(--suit-lens-stroke, #15151e);
+  filter: var(--suit-lens-glow, none);
+}
+
+/* Emblem style switching (default vs big vs 2099 vs none) */
+#spidey-emblem-big,
+#spidey-emblem-2099 {
+  display: none;
+}
+#pet[data-emblem='big'] #spidey-emblem { display: none; }
+#pet[data-emblem='big'] #spidey-emblem-big { display: inline; }
+#pet[data-emblem='2099'] #spidey-emblem { display: none; }
+#pet[data-emblem='2099'] #spidey-emblem-2099 { display: inline; }
+#pet[data-emblem='none'] #spidey-emblem { display: none; }
+
+/* Toggleable suit extra layers */
+.suit-extra {
+  display: none;
+}
+.suit-extra.active {
+  display: inline;
+}
+#suit-extra-armor-lines {
+  stroke: var(--suit-accent, #fabd2f);
+}
+
+#suit-extra-spirit-flames.active {
+  transform-origin: 60px 30px;
+  animation: spirit-flicker 0.9s ease-in-out infinite alternate;
+}
+
+@keyframes spirit-flicker {
+  from { transform: scaleY(0.96) translateY(0.5px); opacity: 0.88; }
+  to { transform: scaleY(1.06) translateY(-1.5px); opacity: 1; }
+}
