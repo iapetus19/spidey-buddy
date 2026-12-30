@@ -34,6 +34,18 @@ He hangs from your top menu bar or SketchyBar, tracks Pomodoro sprints, snags dr
 
 ## Installation
 
+### Homebrew (Cask)
+
+```bash
+brew install --cask iapetus19/tap/spidey-buddy
+```
+
+If macOS Gatekeeper blocks the first launch on an unsigned build:
+
+```bash
+xattr -cr "/Applications/Spidey Buddy.app"
+```
+
 ### macOS Disk Image (.dmg)
 
 1. Download the release matching your Mac architecture from [GitHub Releases](https://github.com/iapetus19/spidey-buddy/releases/latest):
@@ -83,6 +95,12 @@ npm start               # run Electron directly
 ```
 
 ---
+
+### Uninstalling
+
+* **Homebrew:** `brew uninstall --cask spidey-buddy` (add `--zap` to also delete local config and saved state)
+* **macOS Disk Image (.dmg):** Quit Spidey from the menu bar icon, drag **Spidey Buddy.app** to Trash, and optionally remove `~/Library/Application Support/desktop-buddy`
+* **From Source:** Run `spidey uninstall` to unload the LaunchAgent and remove the CLI wrapper
 
 ## Features
 

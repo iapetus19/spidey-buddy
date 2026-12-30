@@ -5,3 +5,5 @@ memory/
 dist/
 build/
 helpers/bin/
+docs/*
+!docs/media/
