@@ -1,4 +1,5 @@
 import AppKit
+import CoreGraphics
 import Darwin
 import Foundation
 
@@ -115,10 +116,18 @@ NSWorkspace.shared.notificationCenter.addObserver(
 
 checkFullscreen()
 
-// --- Existing drag pasteboard watcher ---
+// --- Drag pasteboard watcher + Mid-Air Web-Snag payload capture ---
 let pb = NSPasteboard(name: .drag)
 var lastChangeCount = pb.changeCount
 var isDragging = false
+var dragKind = "file"
+var dragStartPoint = CGPoint.zero
+var capturedPaths: [String] = []
+var capturedImageData: Data? = nil
+var capturedImageExt: String = "png"
+var capturedText: String = ""
+
+let maxInlineBytes = 20 * 1024 * 1024
 
 let acceptedTypes: Set<NSPasteboard.PasteboardType> = [
     .fileURL,
@@ -129,7 +138,17 @@ let acceptedTypes: Set<NSPasteboard.PasteboardType> = [
     NSPasteboard.PasteboardType("public.file-url"),
     NSPasteboard.PasteboardType("public.utf8-plain-text"),
     NSPasteboard.PasteboardType("public.image"),
+    NSPasteboard.PasteboardType("public.jpeg"),
 ]
+
+func currentMousePoint() -> CGPoint {
+    if let loc = CGEvent(source: nil)?.location {
+        return loc
+    }
+    let cocoa = NSEvent.mouseLocation
+    let mainH = NSScreen.screens.first?.frame.height ?? 900
+    return CGPoint(x: cocoa.x, y: mainH - cocoa.y)
+}
 
 func detectKind() -> String {
     guard let types = pb.types else { return "unknown" }
@@ -139,7 +158,8 @@ func detectKind() -> String {
     }
     if typeSet.contains(.png)
         || typeSet.contains(.tiff)
-        || typeSet.contains(NSPasteboard.PasteboardType("public.image")) {
+        || typeSet.contains(NSPasteboard.PasteboardType("public.image"))
+        || typeSet.contains(NSPasteboard.PasteboardType("public.jpeg")) {
         return "image"
     }
     if typeSet.contains(.string)
@@ -148,6 +168,84 @@ func detectKind() -> String {
         return "text"
     }
     return "unknown"
+}
+
+func extractFilePaths() -> [String] {
+    var paths: [String] = []
+    if let items = pb.pasteboardItems {
+        for item in items {
+            if let str = item.string(forType: .fileURL)
+                ?? item.string(forType: NSPasteboard.PasteboardType("public.file-url")),
+               let url = URL(string: str) {
+                let resolved = (url as NSURL).filePathURL?.path ?? url.path
+                if !resolved.isEmpty && !paths.contains(resolved) {
+                    paths.append(resolved)
+                }
+            }
+        }
+    }
+    if paths.isEmpty,
+       let urls = pb.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL] {
+        for url in urls {
+            let resolved = (url as NSURL).filePathURL?.path ?? url.path
+            if !resolved.isEmpty && !paths.contains(resolved) {
+                paths.append(resolved)
+            }
+        }
+    }
+    return paths
+}
+
+func capturePayloadSnapshot() {
+    let paths = extractFilePaths()
+    if !paths.isEmpty {
+        capturedPaths = paths
+        capturedImageData = nil
+        capturedText = ""
+        return
+    }
+
+    if let png = pb.data(forType: .png), !png.isEmpty, png.count <= maxInlineBytes {
+        capturedImageData = png
+        capturedImageExt = "png"
+        capturedText = ""
+        return
+    }
+    if let jpg = pb.data(forType: NSPasteboard.PasteboardType("public.jpeg")), !jpg.isEmpty, jpg.count <= maxInlineBytes {
+        capturedImageData = jpg
+        capturedImageExt = "jpg"
+        capturedText = ""
+        return
+    }
+    if let tiff = pb.data(forType: .tiff), !tiff.isEmpty, tiff.count <= maxInlineBytes,
+       let rep = NSBitmapImageRep(data: tiff),
+       let png = rep.representation(using: .png, properties: [:]) {
+        capturedImageData = png
+        capturedImageExt = "png"
+        capturedText = ""
+        return
+    }
+
+    if let raw = pb.string(forType: .string)
+        ?? pb.string(forType: NSPasteboard.PasteboardType("public.utf8-plain-text"))
+        ?? pb.string(forType: .URL) {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !trimmed.isEmpty {
+            capturedText = String(trimmed.prefix(4000))
+        }
+    }
+}
+
+func writeCapturedImageTemp() -> String {
+    guard let data = capturedImageData, !data.isEmpty else { return "" }
+    let outUrl = URL(fileURLWithPath: NSTemporaryDirectory())
+        .appendingPathComponent("spidey-snag-\(UUID().uuidString).\(capturedImageExt)")
+    do {
+        try data.write(to: outUrl)
+        return outUrl.path
+    } catch {
+        return ""
+    }
 }
 
 var fsTick = 0
@@ -167,12 +265,42 @@ Timer.scheduledTimer(withTimeInterval: 0.06, repeats: true) { _ in
             let types = Set(pb.types ?? [])
             if !types.isDisjoint(with: acceptedTypes) {
                 isDragging = true
-                emit(["dragging": true, "kind": detectKind()])
+                dragKind = detectKind()
+                dragStartPoint = currentMousePoint()
+                capturedPaths = []
+                capturedImageData = nil
+                capturedText = ""
+                capturePayloadSnapshot()
+                emit(["dragging": true, "kind": dragKind])
             }
         }
     } else if isDragging && !leftDown {
         isDragging = false
+        let endPoint = currentMousePoint()
+        if capturedPaths.isEmpty && capturedImageData == nil && capturedText.isEmpty {
+            capturePayloadSnapshot()
+        }
+        let dist = hypot(endPoint.x - dragStartPoint.x, endPoint.y - dragStartPoint.y)
         emit(["dragging": false])
+
+        if dist >= 28 {
+            let tempFile = capturedPaths.isEmpty ? writeCapturedImageTemp() : ""
+            if !capturedPaths.isEmpty || !tempFile.isEmpty || !capturedText.isEmpty {
+                emit([
+                    "type": "drag-snag",
+                    "kind": dragKind,
+                    "x": Int(round(endPoint.x)),
+                    "y": Int(round(endPoint.y)),
+                    "paths": capturedPaths,
+                    "tempFile": tempFile,
+                    "text": capturedPaths.isEmpty && tempFile.isEmpty ? capturedText : "",
+                ])
+            }
+        }
+
+        capturedPaths = []
+        capturedImageData = nil
+        capturedText = ""
     }
 }
 

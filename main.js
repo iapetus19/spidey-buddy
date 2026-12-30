@@ -12,6 +12,25 @@ const { SessionStore } = require('./core/session-store');
 const PluginManager = require('./plugins/index');
 const config = require('./plugins/config');
 
+// Never let an uncaught error spawn a blocking Electron modal behind the fullscreen overlay.
+function handleSafeMainError(kind, err) {
+  const msg = err && err.message ? err.message : String(err || 'Unexpected error');
+  console.error(`[Safety:${kind}]`, err?.stack || msg);
+  try {
+    if (typeof closePanels === 'function') closePanels();
+    if (typeof setInteractive === 'function') setInteractive(false);
+    if (typeof win !== 'undefined' && win && !win.isDestroyed()) {
+      win.setIgnoreMouseEvents(true, { forward: true });
+    }
+    if (typeof talk === 'function') {
+      talk('Whoa, tripped over a web! Recovered.', 'sweat', 2600);
+    }
+  } catch {}
+}
+
+process.on('uncaughtException', (err) => handleSafeMainError('uncaughtException', err));
+process.on('unhandledRejection', (reason) => handleSafeMainError('unhandledRejection', reason));
+
 const MOOD_ALIASES = {
   normal: 'neutral',
   study: 'focused',
@@ -73,7 +92,66 @@ let cursorInterval = null;
 let sayTimer = null;
 let exprTimer = null;
 let shuttingDown = false;
+let hapticProc = null;
+let hapticInitPromise = null;
+let lastHapticAt = 0;
+
+function initHapticHelper() {
+  if (process.platform !== 'darwin') return Promise.resolve(null);
+  if (hapticProc && !hapticProc.killed && hapticProc.stdin && !hapticProc.stdin.destroyed) {
+    return Promise.resolve(hapticProc);
+  }
+  if (hapticInitPromise) return hapticInitPromise;
+  const src = path.join(__dirname, 'helpers', 'haptic.swift');
+  hapticInitPromise = ensureCompiledHelper(src, 'haptic', app.getPath('userData'))
+    .then((binPath) => {
+      if (!binPath || shuttingDown) return null;
+      const proc = spawn(binPath, [], { stdio: ['pipe', 'ignore', 'ignore'] });
+      proc.stdin?.on('error', () => {});
+      proc.on('exit', () => {
+        if (hapticProc === proc) hapticProc = null;
+      });
+      proc.on('error', () => {
+        if (hapticProc === proc) hapticProc = null;
+      });
+      hapticProc = proc;
+      return proc;
+    })
+    .catch((err) => {
+      console.error('[haptic] startup failed:', err.message);
+      return null;
+    })
+    .finally(() => {
+      hapticInitPromise = null;
+    });
+  return hapticInitPromise;
+}
+
+function triggerHaptic(pattern = 'alignment') {
+  if (process.platform !== 'darwin' || shuttingDown) return;
+  const now = Date.now();
+  if (now - lastHapticAt < 40) return;
+  lastHapticAt = now;
+  const clean = pattern === 'level' || pattern === 'generic' ? pattern : 'alignment';
+  if (hapticProc && !hapticProc.killed && hapticProc.stdin && !hapticProc.stdin.destroyed) {
+    try {
+      hapticProc.stdin.write(clean + '\n');
+    } catch {}
+  } else {
+    initHapticHelper()
+      .then((proc) => {
+        if (proc && !proc.killed && proc.stdin && !proc.stdin.destroyed) {
+          try { proc.stdin.write(clean + '\n'); } catch {}
+        }
+      })
+      .catch(() => {});
+  }
+}
 let selfDragActive = false;
+let selfDragStartedAt = 0;
+let selfDragIgnoreTimer = null;
+let lastSelfDragEndedAt = 0;
+let lastDirectDropAt = 0;
 let preferredDisplayId = null;
 
 const state = {
@@ -164,8 +242,18 @@ function sendToRenderer(channel, payload) {
   win.webContents.send(channel, payload);
 }
 
+function endSelfDrag() {
+  if (!selfDragActive) return;
+  selfDragActive = false;
+  lastSelfDragEndedAt = Date.now();
+  clearTimeout(selfDragIgnoreTimer);
+  selfDragIgnoreTimer = null;
+  sendToRenderer('buddy:event', { type: 'self-drag', active: false });
+}
+
 function setInteractive(active) {
   const next = Boolean(active);
+  if (selfDragActive && next) return;
   if ((state.aiOpen || state.grabbed) && !next) return;
   if (!win || win.isDestroyed() || next === lastInteractive) return;
   lastInteractive = next;
@@ -576,6 +664,123 @@ function talk(text, expr = 'happy', ms = 3400) {
   setTemporaryExpression(expr, ms);
 }
 
+const pendingSnags = new Map();
+let pendingSnagSeq = 0;
+
+function cleanupPendingSnag(id) {
+  const entry = pendingSnags.get(id);
+  if (!entry) return;
+  pendingSnags.delete(id);
+  clearTimeout(entry.timer);
+  entry.cleanupTemp();
+}
+
+function commitPendingSnag(id) {
+  const entry = pendingSnags.get(id);
+  if (!entry) return;
+  pendingSnags.delete(id);
+  clearTimeout(entry.timer);
+
+  if (Date.now() - lastDirectDropAt < 550) {
+    entry.cleanupTemp();
+    return;
+  }
+
+  const { paths, tempFile, text } = entry;
+  if (paths.length > 0) {
+    bus.emit('shelf:action', { action: 'add-files', payload: { paths, silent: true } });
+  } else if (tempFile && fs.existsSync(tempFile)) {
+    bus.emit('shelf:action', {
+      action: 'add-files',
+      payload: { paths: [tempFile], silent: true, cleanupSource: true },
+    });
+  } else if (text) {
+    bus.emit('shelf:action', { action: 'add-text', payload: { text, silent: true } });
+  }
+}
+
+function handleMidAirSnag(msg) {
+  if (!msg) return;
+  const cleanupTemp = () => {
+    if (msg.tempFile && fs.existsSync(msg.tempFile)) {
+      try { fs.unlinkSync(msg.tempFile); } catch {}
+    }
+  };
+
+  if (
+    shuttingDown ||
+    isHibernated ||
+    isFullscreenHidden ||
+    selfDragActive ||
+    Date.now() - lastSelfDragEndedAt < 900 ||
+    state.grabbed ||
+    state.aiOpen ||
+    state.suitsOpen ||
+    state.nightMode === 'bed' ||
+    state.nightMode === 'ask'
+  ) {
+    cleanupTemp();
+    return;
+  }
+
+  setTimeout(() => {
+    if (Date.now() - lastDirectDropAt < 550) {
+      cleanupTemp();
+      return;
+    }
+
+    const { display } = resolveTargetDisplay();
+    const b = display.bounds;
+    const x = Number(msg.x);
+    const y = Number(msg.y);
+    if (!Number.isFinite(x) || !Number.isFinite(y)) {
+      cleanupTemp();
+      return;
+    }
+    const insideDisplay = x >= b.x && x <= b.x + b.width && y >= b.y && y <= b.y + b.height;
+    if (!insideDisplay) {
+      cleanupTemp();
+      return;
+    }
+
+    const paths = Array.isArray(msg.paths)
+      ? msg.paths.filter((p) => typeof p === 'string' && fs.existsSync(p))
+      : [];
+    const tempFile =
+      typeof msg.tempFile === 'string' && msg.tempFile && fs.existsSync(msg.tempFile)
+        ? msg.tempFile
+        : '';
+    const text = typeof msg.text === 'string' ? msg.text.trim() : '';
+
+    if (!paths.length && !tempFile && !text) return;
+
+    let snagKind = msg.kind || 'file';
+    if (paths.length > 0) {
+      const ext = path.extname(paths[0]).toLowerCase();
+      snagKind = ['.png', '.jpg', '.jpeg', '.webp', '.heic', '.gif', '.tiff', '.bmp'].includes(ext)
+        ? 'image'
+        : 'file';
+    } else if (tempFile) {
+      snagKind = 'image';
+    } else {
+      snagKind = 'text';
+    }
+
+    const id = `snag-${++pendingSnagSeq}`;
+    const timer = setTimeout(() => cleanupPendingSnag(id), 1200);
+    pendingSnags.set(id, { paths, tempFile, text, cleanupTemp, timer });
+
+    // Only stash & animate if renderer confirms release was inside Spidey's local proximity zone
+    sendToRenderer('buddy:event', {
+      type: 'web-snag-query',
+      id,
+      x,
+      y,
+      kind: snagKind,
+    });
+  }, 95);
+}
+
 function setDragState(active, kind = 'file') {
   clearTimeout(dragReleaseTimer);
   if (active) {
@@ -585,7 +790,7 @@ function setDragState(active, kind = 'file') {
     sendToRenderer('buddy:drag', { active: true, kind: state.dragKind });
     pushState();
   } else {
-    selfDragActive = false;
+    endSelfDrag();
     dragReleaseTimer = setTimeout(() => {
       state.dragActive = false;
       sendToRenderer('buddy:drag', { active: false, kind: state.dragKind });
@@ -645,6 +850,8 @@ async function startDragWatcher() {
         const msg = JSON.parse(line);
         if (msg.type === 'fullscreen') {
           updateFullscreenState(msg.displays, msg.allDisplays);
+        } else if (msg.type === 'drag-snag') {
+          handleMidAirSnag(msg);
         } else {
           setDragState(Boolean(msg.dragging), msg.kind || 'file');
         }
@@ -995,12 +1202,13 @@ function setupIpc() {
   });
 
   ipcMain.on('buddy:shelf-action', (_event, action, payload) => {
+    if (action === 'add-files' || action === 'add-file-blobs' || action === 'add-text') {
+      lastDirectDropAt = Date.now();
+    }
     bus.emit('shelf:action', { action, payload });
   });
 
-  ipcMain.on('buddy:clipboard-action', (_event, action, payload) => {
-    bus.emit('clipboard:action', { action, payload });
-  });
+  ipcMain.on('buddy:clipboard-action', () => {});
 
   ipcMain.on('buddy:preset-action', (_event, name) => {
     closePanels();
@@ -1046,9 +1254,32 @@ function setupIpc() {
     bus.emit('shelf:get-drag', id, (res) => {
       dragPayload = res;
     });
-    if (!dragPayload) return;
+    if (!dragPayload || !dragPayload.file) return;
+
     selfDragActive = true;
-    event.sender.startDrag(dragPayload);
+    selfDragStartedAt = Date.now();
+    sendToRenderer('buddy:event', { type: 'self-drag', active: true });
+
+    const makeClickThrough = () => {
+      if (selfDragActive && win && !win.isDestroyed()) {
+        lastInteractive = false;
+        win.setIgnoreMouseEvents(true, { forward: true });
+      }
+    };
+
+    // Flip fullscreen overlay click-through so macOS drops land on Finder / Chrome / apps underneath
+    clearTimeout(selfDragIgnoreTimer);
+    selfDragIgnoreTimer = setTimeout(makeClickThrough, 16);
+
+    try {
+      event.sender.startDrag(dragPayload);
+    } catch (err) {
+      console.error('[shelf] startDrag error:', err.message);
+      endSelfDrag();
+      return;
+    }
+
+    makeClickThrough();
   });
 
   ipcMain.on('buddy:pick', (_event, action, payload) => {
@@ -1161,8 +1392,39 @@ function setupIpc() {
       return;
     }
 
+    if (action === 'night') {
+      if (state.nightMode === 'batman' || state.nightMode === 'bed') {
+        setNightMode('none');
+      } else {
+        triggerNightCheckin(true);
+      }
+      return;
+    }
+
     if (action === 'night-wake') {
       setNightMode('none');
+      return;
+    }
+
+    if (action === 'snag-accept') {
+      if (payload?.id) commitPendingSnag(payload.id);
+      return;
+    }
+
+    if (action === 'snag-reject') {
+      if (payload?.id) cleanupPendingSnag(payload.id);
+      return;
+    }
+
+    if (action === 'haptic') {
+      triggerHaptic(payload?.pattern || 'alignment');
+      return;
+    }
+
+    if (action === 'drag-out-end') {
+      if (selfDragActive && Date.now() - selfDragStartedAt > 200) {
+        endSelfDrag();
+      }
       return;
     }
 
@@ -1653,6 +1915,8 @@ async function init() {
   });
   loadSuitPrefs();
   await pluginManager.initAll();
+
+  initHapticHelper().catch(() => {});
 
   startDragWatcher().catch((err) => {
     console.error('[drag-watch] startup failed:', err.message);

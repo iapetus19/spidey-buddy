@@ -1,6 +1,6 @@
 const path = require('path');
 
-const POLLING_PLUGINS = new Set(['activity', 'dotfiles', 'spotify', 'vitals', 'clipboard', 'github', 'wellness', 'weather']);
+const POLLING_PLUGINS = new Set(['activity', 'dotfiles', 'spotify', 'vitals', 'github', 'wellness', 'weather']);
 
 class PluginManager {
   constructor(ctx) {

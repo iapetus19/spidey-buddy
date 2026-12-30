@@ -35,6 +35,7 @@
   const shelfPanelEl = document.getElementById('shelf-panel');
   const shelfListEl = document.getElementById('shelf-list');
   const shelfDropWellEl = document.getElementById('shelf-drop-well');
+  const shelfPasteEl = document.getElementById('shelf-paste');
   const shelfClearEl = document.getElementById('shelf-clear');
   const shelfBadgeEl = document.getElementById('shelf-badge');
   const clipboardPanelEl = document.getElementById('clipboard-panel');
@@ -52,6 +53,9 @@
   });
 
   let lastInteractive = false;
+  let selfDragging = false;
+  let selfDragStartedAt = 0;
+  let shelfPendingDrag = null;
   let dragChaseCooldown = 0;
   let hoverLeaveTimer = null;
   let isHovered = false;
@@ -207,8 +211,201 @@
     }
   }
 
+  function beginShelfDragOut(itemId) {
+    if (!itemId) return;
+    if (selfDragging && performance.now() - selfDragStartedAt < 400) return;
+    selfDragging = true;
+    selfDragStartedAt = performance.now();
+    shelfPendingDrag = null;
+    lastInteractive = false;
+    document.body.classList.add('is-self-dragging');
+    window.buddy.startDrag(itemId);
+  }
+
+  function finishShelfDragOut() {
+    if (!selfDragging) return;
+    selfDragging = false;
+    document.body.classList.remove('is-self-dragging');
+    window.buddy.pick('drag-out-end');
+  }
+
+  const snagFxEl = document.getElementById('snag-fx');
+  const snagShadowEl = document.getElementById('snag-web-shadow');
+  const snagLineEl = document.getElementById('snag-web-line');
+  const snagSplatEl = document.getElementById('snag-splat');
+  const snagParcelEl = document.getElementById('snag-parcel');
+  const snagParcelTagEl = document.getElementById('snag-parcel-tag');
+  const snagThwipEl = document.getElementById('snag-thwip');
+  let snagRaf = null;
+  let snagBubbleTimer = null;
+
+  function showGotchaBubble() {
+    clearTimeout(snagBubbleTimer);
+    if (!comicBubbleEl || !comicTextEl) return;
+    comicTextEl.textContent = 'Gotcha!';
+    const bw = metrics.bounds?.width || window.innerWidth;
+    comicBubbleEl.classList.toggle('flip-left', phys.x > bw * 0.56);
+    comicBubbleEl.classList.add('visible');
+    snagBubbleTimer = setTimeout(() => {
+      if (comicTextEl.textContent === 'Gotcha!') {
+        comicBubbleEl.classList.remove('visible');
+      }
+    }, 2400);
+  }
+
+  function playWebSnag(localX, localY, kind = 'file') {
+    if (!snagFxEl || !snagLineEl || !snagShadowEl) {
+      showGotchaBubble();
+      return;
+    }
+    if (snagRaf) cancelAnimationFrame(snagRaf);
+
+    const bw = metrics.bounds?.width || window.innerWidth;
+    const bh = metrics.bounds?.height || window.innerHeight;
+    const tx = Math.max(24, Math.min(bw - 24, localX));
+    const ty = Math.max(24, Math.min(bh - 24, localY));
+
+    const tagText = kind === 'image' ? 'IMG' : kind === 'text' ? 'TXT' : 'FILE';
+    if (snagParcelTagEl) snagParcelTagEl.textContent = tagText;
+
+    // Face toward the dropped item and aim
+    spidey.setFlip(tx < phys.x);
+    spidey.setExpression('focused');
+    anchorEl.classList.add('is-snagging');
+
+    const startTime = performance.now();
+    const shootMs = 140;
+    const holdMs = 120;
+    const reelMs = 340;
+    const totalMs = shootMs + holdMs + reelMs;
+
+    snagFxEl.setAttribute('opacity', '1');
+    snagSplatEl?.setAttribute('opacity', '0');
+    snagParcelEl?.setAttribute('opacity', '0');
+    snagThwipEl?.setAttribute('opacity', '0');
+
+    const step = (now) => {
+      const elapsed = now - startTime;
+      const sx = phys.x + (tx >= phys.x ? 18 : -18);
+      const sy = phys.y + 8;
+
+      if (elapsed <= shootMs) {
+        // Phase 1: Shoot web line out to (tx, ty)
+        const t = Math.min(1, elapsed / shootMs);
+        const ease = 1 - Math.pow(1 - t, 3);
+        const ex = sx + (tx - sx) * ease;
+        const ey = sy + (ty - sy) * ease;
+
+        snagShadowEl.setAttribute('x1', sx.toFixed(1));
+        snagShadowEl.setAttribute('y1', (sy + 1.5).toFixed(1));
+        snagShadowEl.setAttribute('x2', ex.toFixed(1));
+        snagShadowEl.setAttribute('y2', (ey + 1.5).toFixed(1));
+        snagLineEl.setAttribute('x1', sx.toFixed(1));
+        snagLineEl.setAttribute('y1', sy.toFixed(1));
+        snagLineEl.setAttribute('x2', ex.toFixed(1));
+        snagLineEl.setAttribute('y2', ey.toFixed(1));
+
+        // Brief "THWIP!" near Spidey's wrist
+        if (snagThwipEl) {
+          const thX = sx + (tx - sx) * 0.24;
+          const thY = sy + (ty - sy) * 0.24 - 14;
+          snagThwipEl.setAttribute('x', thX.toFixed(1));
+          snagThwipEl.setAttribute('y', thY.toFixed(1));
+          snagThwipEl.setAttribute('opacity', String(Math.min(1, t * 2)));
+        }
+      } else if (elapsed <= shootMs + holdMs) {
+        // Phase 2: Impact web splat wraps the mid-air item
+        const t = (elapsed - shootMs) / holdMs;
+        const pop = 0.45 + 0.72 * Math.sin(t * Math.PI * 0.75);
+
+        snagShadowEl.setAttribute('x1', sx.toFixed(1));
+        snagShadowEl.setAttribute('y1', (sy + 1.5).toFixed(1));
+        snagShadowEl.setAttribute('x2', tx.toFixed(1));
+        snagShadowEl.setAttribute('y2', (ty + 1.5).toFixed(1));
+        snagLineEl.setAttribute('x1', sx.toFixed(1));
+        snagLineEl.setAttribute('y1', sy.toFixed(1));
+        snagLineEl.setAttribute('x2', tx.toFixed(1));
+        snagLineEl.setAttribute('y2', ty.toFixed(1));
+
+        snagSplatEl?.setAttribute('transform', `translate(${tx.toFixed(1)}, ${ty.toFixed(1)}) scale(${pop.toFixed(2)})`);
+        snagSplatEl?.setAttribute('opacity', String((1 - t * 0.35).toFixed(2)));
+
+        snagParcelEl?.setAttribute('transform', `translate(${tx.toFixed(1)}, ${ty.toFixed(1)}) scale(${Math.min(1.08, 0.7 + t * 0.42).toFixed(2)})`);
+        snagParcelEl?.setAttribute('opacity', '1');
+        snagThwipEl?.setAttribute('opacity', String(Math.max(0, 1 - t * 1.4).toFixed(2)));
+      } else if (elapsed <= totalMs) {
+        // Phase 3: Yank webbed item straight back into Spidey's hands!
+        const t = (elapsed - shootMs - holdMs) / reelMs;
+        const ease = t * t * (3 - 2 * t);
+        const px = tx + (sx - tx) * ease;
+        const py = ty + (sy - ty) * ease - Math.sin(t * Math.PI) * 18;
+        const sc = 1.05 - ease * 0.62;
+        const rot = (tx >= sx ? -1 : 1) * t * 18;
+
+        snagShadowEl.setAttribute('x1', sx.toFixed(1));
+        snagShadowEl.setAttribute('y1', (sy + 1.5).toFixed(1));
+        snagShadowEl.setAttribute('x2', px.toFixed(1));
+        snagShadowEl.setAttribute('y2', (py + 1.5).toFixed(1));
+        snagLineEl.setAttribute('x1', sx.toFixed(1));
+        snagLineEl.setAttribute('y1', sy.toFixed(1));
+        snagLineEl.setAttribute('x2', px.toFixed(1));
+        snagLineEl.setAttribute('y2', py.toFixed(1));
+
+        snagSplatEl?.setAttribute('opacity', String(Math.max(0, 0.65 * (1 - t * 2.2)).toFixed(2)));
+        snagParcelEl?.setAttribute(
+          'transform',
+          `translate(${px.toFixed(1)}, ${py.toFixed(1)}) rotate(${rot.toFixed(1)}) scale(${sc.toFixed(2)})`
+        );
+        snagParcelEl?.setAttribute('opacity', String(Math.max(0, 1 - Math.max(0, t - 0.72) * 3.5).toFixed(2)));
+        snagThwipEl?.setAttribute('opacity', '0');
+      } else {
+        // Payoff: Catch bounce + badge pop + comic "Gotcha!"
+        snagRaf = null;
+        snagFxEl.setAttribute('opacity', '0');
+        anchorEl.classList.remove('is-snagging');
+        spidey.setExpression('celebrate');
+        shelfBadgeEl?.classList.remove('snag-pop');
+        void shelfBadgeEl?.getBoundingClientRect();
+        shelfBadgeEl?.classList.add('snag-pop');
+        showGotchaBubble();
+        setTimeout(() => {
+          if (state.expression) spidey.setExpression(state.expression);
+        }, 1600);
+        return;
+      }
+
+      snagRaf = requestAnimationFrame(step);
+    };
+
+    snagRaf = requestAnimationFrame(step);
+  }
+
+  window.buddy.onEvent((payload) => {
+    if (!payload) return;
+    if (payload.type === 'self-drag') {
+      selfDragging = Boolean(payload.active);
+      if (selfDragging) selfDragStartedAt = performance.now();
+      document.body.classList.toggle('is-self-dragging', selfDragging);
+      if (selfDragging) lastInteractive = false;
+    } else if (payload.type === 'web-snag-query') {
+      const lx = Number(payload.x) - (metrics.bounds?.x || 0);
+      const ly = Number(payload.y) - (metrics.bounds?.y || 0);
+      if (isInsideSnagProximity(lx, ly)) {
+        window.buddy.pick('snag-accept', { id: payload.id });
+        playWebSnag(lx, ly, payload.kind || 'file');
+      } else {
+        window.buddy.pick('snag-reject', { id: payload.id });
+      }
+    } else if (payload.type === 'web-snag') {
+      const lx = Number(payload.x) - (metrics.bounds?.x || 0);
+      const ly = Number(payload.y) - (metrics.bounds?.y || 0);
+      playWebSnag(lx, ly, payload.kind || 'file');
+    }
+  });
+
   function setInteractive(active) {
     const next = Boolean(active);
+    if (selfDragging && next) return;
     if ((state.aiOpen || grabbing) && !next) return;
     if (next === lastInteractive) return;
     lastInteractive = next;
@@ -383,10 +580,11 @@
         active: state.shelfCount > 0,
       },
       {
-        action: 'clipboard',
-        label: 'Clip',
-        sub: 'Tools',
-        hint: 'Clipboard',
+        action: 'suits',
+        label: 'Suits',
+        sub: '20 looks',
+        hint: 'Suit Wardrobe',
+        active: Boolean(state.suitsOpen),
       },
       {
         action: 'bye',
@@ -460,7 +658,7 @@
     const EMBLEM_BY_INDEX = ['symbiote', 'classicBack', 'scarlet', 'raimi', 'classicFront', 'spider2099'];
 
     radialWedgesEl.innerHTML = '';
-    radialHintEl.textContent = 'SUITS';
+    radialHintEl.textContent = '×';
     radialMenuEl.classList.remove('has-hint');
 
     wedges.forEach((w, i) => {
@@ -484,9 +682,10 @@
       path.addEventListener('mouseenter', () => {
         radialHintEl.textContent = w.hint;
         radialMenuEl.classList.add('has-hint');
+        window.buddy.pick('haptic', { pattern: 'alignment' });
       });
       path.addEventListener('mouseleave', () => {
-        radialHintEl.textContent = 'SUITS';
+        radialHintEl.textContent = '×';
         radialMenuEl.classList.remove('has-hint');
       });
       path.addEventListener('click', (e) => {
@@ -761,8 +960,18 @@
       card.draggable = item.kind !== 'text';
       if (item.kind !== 'text') {
         card.addEventListener('dragstart', (e) => {
+          if (e.target instanceof Element && e.target.closest('button')) {
+            e.preventDefault();
+            return;
+          }
           e.preventDefault();
-          window.buddy.startDrag(item.id);
+          beginShelfDragOut(item.id);
+        });
+        // Fallback for non-focusable macOS overlay windows if HTML5 dragstart is suppressed
+        card.addEventListener('mousedown', (e) => {
+          if (e.button !== 0) return;
+          if (e.target instanceof Element && e.target.closest('button')) return;
+          shelfPendingDrag = { id: item.id, x: e.clientX, y: e.clientY };
         });
       }
 
@@ -778,6 +987,13 @@
       nameEl.textContent = item.name;
       nameEl.title = item.kind === 'text' ? item.preview : item.path;
 
+      if (item.kind !== 'text') {
+        const grip = document.createElement('span');
+        grip.className = 'shelf-grip';
+        grip.textContent = '⋮⋮';
+        grip.title = 'Drag out to any app or folder';
+        row.append(grip);
+      }
       row.append(kindTag, nameEl);
 
       const actions = document.createElement('div');
@@ -882,6 +1098,7 @@
         buildRadialMenu();
         positionRadialMenu();
         setInteractive(true);
+        window.buddy.pick('haptic', { pattern: 'generic' });
       }
       radialMenuEl.classList.add('open');
     } else {
@@ -898,27 +1115,39 @@
     }
   }
 
-  function handleDragFollow(localX, localY) {
+  const SNAG_PROXIMITY_RADIUS = 210;
+
+  function isInsideSnagProximity(localX, localY) {
+    const bw = metrics.bounds?.width || window.innerWidth;
+    const bh = metrics.bounds?.height || window.innerHeight;
+    if (localX < 0 || localX > bw || localY < 0 || localY > bh) return false;
     const f = getSafeFrame();
-    const targetX = Math.max(f.leftX, Math.min(f.rightX, localX));
-    const targetY = phys.mode === 'hang' ? f.hangY : f.bottomY;
-
-    const now = Date.now();
-    if (Math.abs(targetX - phys.x) > 48 && now >= dragChaseCooldown) {
-      dragChaseCooldown = now + 180;
-      phys.zipTo(targetX, targetY, {
-        targetMode: phys.mode === 'hang' ? 'hang' : 'corner',
-        targetEdge: phys.mode === 'hang' ? 'top' : 'bottom',
-      });
-      alignUiBox();
-    }
-
-    const inDockBand = f.safeBottom > 12 && localY > metrics.bounds.height - f.safeBottom;
-    const inHalo = !inDockBand && Math.hypot(localX - phys.x, localY - phys.y) <= 108;
-    setInteractive(inHalo);
+    const dockGuard = Math.max((f.safeBottom || 0) + 18, 92);
+    if (localY > bh - dockGuard) return false;
+    return Math.hypot(localX - phys.x, localY - phys.y) <= SNAG_PROXIMITY_RADIUS;
   }
 
-  function handleDrop(e) {
+  function handleDragFollow(localX, localY) {
+    // Stay put where Spidey is — never jump across the screen or block drops to Trash/apps.
+    const inProximity = isInsideSnagProximity(localX, localY);
+    const inDirectBody = inProximity && Math.hypot(localX - phys.x, localY - phys.y) <= 74;
+
+    anchorEl.classList.toggle('is-drag-active', inProximity);
+    anchorEl.classList.toggle('is-snag-ready', inProximity);
+
+    const haloLabel = dropHaloEl?.querySelector('span');
+    if (haloLabel) {
+      haloLabel.textContent = inProximity ? 'Release to Snag!' : 'Drop into Web';
+    }
+
+    if (inProximity) {
+      spidey.setFlip(localX < phys.x);
+    }
+
+    setInteractive(inDirectBody || anyPanelOpen());
+  }
+
+  async function handleDrop(e) {
     e.preventDefault();
     e.stopPropagation();
     anchorEl.classList.remove('is-drag-over');
@@ -929,16 +1158,45 @@
 
     const files = Array.from(dt.files || []);
     if (files.length > 0) {
-      const paths = files.map((f) => window.buddy.getPathForFile(f)).filter(Boolean);
+      const paths = [];
+      const blobFiles = [];
+      for (const f of files) {
+        const p = window.buddy.getPathForFile(f);
+        if (p) {
+          paths.push(p);
+        } else if (f.size > 0 && f.size <= 25 * 1024 * 1024) {
+          try {
+            const bytes = new Uint8Array(await f.arrayBuffer());
+            let bin = '';
+            const chunk = 0x8000;
+            for (let i = 0; i < bytes.length; i += chunk) {
+              bin += String.fromCharCode(...bytes.subarray(i, i + chunk));
+            }
+            blobFiles.push({
+              name: f.name || '',
+              type: f.type || 'image/png',
+              base64: btoa(bin),
+            });
+          } catch {}
+        }
+      }
       if (paths.length > 0) {
-        window.buddy.shelfAction('add-files', { paths });
+        window.buddy.shelfAction('add-files', { paths, silent: true });
+      }
+      if (blobFiles.length > 0) {
+        window.buddy.shelfAction('add-file-blobs', { files: blobFiles });
+      }
+      if (paths.length > 0 || blobFiles.length > 0) {
+        const firstImg = files.some((f) => /^image\//i.test(f.type || '') || /\.(png|jpe?g|webp|heic|gif)$/i.test(f.name || ''));
+        playWebSnag(e.clientX, e.clientY, firstImg ? 'image' : 'file');
         return;
       }
     }
 
     const text = dt.getData('text/plain') || dt.getData('text/uri-list') || '';
     if (text.trim()) {
-      window.buddy.shelfAction('add-text', { text });
+      window.buddy.shelfAction('add-text', { text, silent: true });
+      playWebSnag(e.clientX, e.clientY, 'text');
     }
   }
 
@@ -1068,7 +1326,13 @@
     window.buddy.pick('posture', next);
   });
 
-  window.addEventListener('mouseup', () => finishGrab());
+  window.addEventListener('mouseup', () => {
+    shelfPendingDrag = null;
+    if (selfDragging && performance.now() - selfDragStartedAt > 200) {
+      finishShelfDragOut();
+    }
+    finishGrab();
+  });
   window.addEventListener('blur', () => {
     if (grabbing || pointerDown) finishGrab();
   });
@@ -1076,6 +1340,24 @@
   document.addEventListener(
     'mousemove',
     (e) => {
+      if (selfDragging) {
+        if ((e.buttons & 1) === 0 && performance.now() - selfDragStartedAt > 250) {
+          finishShelfDragOut();
+        }
+        return;
+      }
+
+      if (shelfPendingDrag) {
+        if ((e.buttons & 1) === 0) {
+          shelfPendingDrag = null;
+        } else if (Math.hypot(e.clientX - shelfPendingDrag.x, e.clientY - shelfPendingDrag.y) > 5) {
+          const id = shelfPendingDrag.id;
+          shelfPendingDrag = null;
+          beginShelfDragOut(id);
+          return;
+        }
+      }
+
       if (dragActive) return;
 
       if ((pointerDown || grabbing) && (e.buttons & 1) === 0) {
@@ -1155,13 +1437,14 @@
   });
 
   radialCenterEl.addEventListener('mouseenter', () => {
-    radialHintEl.textContent = 'SUITS';
+    radialHintEl.textContent = '×';
     radialMenuEl.classList.remove('has-hint');
+    window.buddy.pick('haptic', { pattern: 'level' });
   });
 
   radialCenterEl.addEventListener('click', (e) => {
     e.stopPropagation();
-    window.buddy.pick('suits');
+    window.buddy.pick('close-panels');
   });
 
   document.addEventListener('click', (e) => {
@@ -1176,6 +1459,11 @@
     if (!actionEl) return;
     if (metrics.requireOptionToClick && !anyPanelOpen() && !e.altKey) return;
     window.buddy.pick(actionEl.dataset.c);
+  });
+
+  shelfPasteEl?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    window.buddy.shelfAction('paste');
   });
 
   shelfClearEl.addEventListener('click', (e) => {
@@ -1217,10 +1505,11 @@
 
   window.buddy.onDrag(({ active }) => {
     dragActive = Boolean(active);
-    anchorEl.classList.toggle('is-drag-active', dragActive);
     if (!dragActive) {
-      anchorEl.classList.remove('is-drag-over');
+      anchorEl.classList.remove('is-drag-active', 'is-snag-ready', 'is-drag-over');
       shelfDropWellEl.classList.remove('over');
+      const haloLabel = dropHaloEl?.querySelector('span');
+      if (haloLabel) haloLabel.textContent = 'Drop into Web';
       if (!anyPanelOpen()) setInteractive(false);
     }
     renderHoverCloud();
@@ -1447,4 +1736,41 @@
   renderPomoPresets();
   buildRadialMenu();
   window.buddy.ready();
+})();
+
+(() => {
+  const backdrop = document.getElementById('panel-backdrop');
+  const panelIds = ['flow-prompt', 'pomo-panel', 'shelf-panel', 'github-panel'];
+
+  function isPanelVisible(el) {
+    if (!el) return false;
+    return window.getComputedStyle(el).display !== 'none';
+  }
+
+  function syncBackdrop() {
+    if (!backdrop) return;
+    const anyOpen = panelIds.some((id) => isPanelVisible(document.getElementById(id)));
+    backdrop.classList.toggle('open', anyOpen);
+  }
+
+  backdrop?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    window.buddy.pick('close-panels');
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    if (panelIds.some((id) => isPanelVisible(document.getElementById(id)))) {
+      e.preventDefault();
+      window.buddy.pick('close-panels');
+    }
+  });
+
+  const observer = new MutationObserver(syncBackdrop);
+  for (const id of panelIds) {
+    const el = document.getElementById(id);
+    if (el) observer.observe(el, { attributes: true, attributeFilter: ['class', 'style'] });
+  }
+  window.buddy?.onState?.(() => setTimeout(syncBackdrop, 0));
+  syncBackdrop();
 })();

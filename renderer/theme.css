@@ -1,0 +1,839 @@
+/* Desktop Buddy — Matched to SketchyBar (Warm Espresso) + WezTerm + VS Code */
+:root {
+  --bg: #1c1614;          /* BAR_COLOR */
+  --bg-well: #231917;     /* BLACK */
+  --surface: #2a211e;     /* POPUP_BACKGROUND_COLOR */
+  --surface-hi: #2e2522;  /* BACKGROUND_1 */
+
+  --fg: #faf0e4;          /* WHITE */
+  --fg-sand: #f5dec2;     /* ICE_BLUE */
+  --fg-dim: #bfb0a3;
+  --fg-muted: #8c7a70;    /* GREY */
+
+  --accent: #f6bd60;      /* YELLOW — Arc/SketchyBar amber */
+  --accent-bg: rgba(246, 189, 96, 0.14);
+  --accent-line: rgba(246, 189, 96, 0.55);
+  --accent-fg: #231917;
+
+  --red: #e05a47;         /* RED */
+  --green: #8ab17d;       /* GREEN */
+  --orange: #f2845c;      /* ORANGE */
+  --terra: #eb6f45;       /* BLUE / terracotta */
+  --rose: #d48c70;        /* MAGENTA */
+
+  --line: rgba(250, 240, 228, 0.10);
+  --line-strong: rgba(250, 240, 228, 0.18);
+
+  --r: 6px;               /* Matches sketchybar space corner_radius=6 (try 0px or 4px) */
+  --r-sm: 4px;
+  --shadow: 0 10px 28px rgba(0, 0, 0, 0.48);
+
+  --font-ui: 'SF Pro Display', 'SF Pro Text', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: 'Geist Mono', 'Hack Nerd Font Mono', 'SF Mono', ui-monospace, Menlo, monospace;
+}
+
+body {
+  font-family: var(--font-ui);
+  color: var(--fg);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ---- Flat Scrim Backdrops (no blur, no haze) ---- */
+#menu-backdrop,
+#panel-backdrop,
+#suit-backdrop,
+#night-backdrop,
+#qwen-backdrop {
+  background: rgba(16, 12, 10, 0.44);
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+#menu-backdrop {
+  background: transparent;
+}
+
+/* ---- Global Panel Surface (kills blur, gradients, glows & inset bevels) ---- */
+.glass-panel,
+#pomo-panel,
+#shelf-panel,
+#github-panel,
+#flow-prompt,
+#suit-modal,
+#night-modal,
+#spotify-card,
+#qwen-bar,
+#say {
+  background: var(--bg) !important;
+  color: var(--fg) !important;
+  border: 1px solid var(--line) !important;
+  border-radius: var(--r) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  box-shadow: var(--shadow) !important;
+  font-family: var(--font-ui);
+}
+
+/* Strip decorative eyebrow kicker badges */
+.suit-modal-kicker,
+.night-kicker {
+  display: none !important;
+}
+
+/* ---- Minimal Scrollbars ---- */
+#suit-grid::-webkit-scrollbar,
+#shelf-list::-webkit-scrollbar,
+#qwen-output::-webkit-scrollbar,
+#qwen-thinking-text::-webkit-scrollbar,
+#pomo-panel::-webkit-scrollbar,
+#github-panel::-webkit-scrollbar {
+  width: 5px;
+}
+
+#suit-grid::-webkit-scrollbar-track,
+#shelf-list::-webkit-scrollbar-track,
+#qwen-output::-webkit-scrollbar-track,
+#qwen-thinking-text::-webkit-scrollbar-track,
+#pomo-panel::-webkit-scrollbar-track,
+#github-panel::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+#suit-grid::-webkit-scrollbar-thumb,
+#shelf-list::-webkit-scrollbar-thumb,
+#qwen-output::-webkit-scrollbar-thumb,
+#qwen-thinking-text::-webkit-scrollbar-thumb,
+#pomo-panel::-webkit-scrollbar-thumb,
+#github-panel::-webkit-scrollbar-thumb {
+  background: rgba(140, 122, 112, 0.42);
+  border-radius: 3px;
+}
+
+/* ---- Headers & Close Buttons ---- */
+.panel-header,
+.suit-modal-header,
+.night-modal-head {
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+}
+
+.panel-header span,
+.suit-modal-title {
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--fg);
+}
+
+.panel-close {
+  color: var(--fg-muted);
+  border-radius: var(--r-sm);
+  border: 0;
+  background: transparent;
+  font-family: var(--font-mono);
+  font-size: 14px;
+  line-height: 1;
+  padding: 2px 6px;
+}
+
+.panel-close:hover {
+  background: var(--surface-hi);
+  color: var(--fg);
+}
+
+/* ---- Unified Flat Buttons & Inputs ---- */
+.mini-btn,
+.preset-btn {
+  background: var(--surface) !important;
+  border: 1px solid var(--line) !important;
+  border-radius: var(--r-sm) !important;
+  color: var(--fg) !important;
+  font-family: var(--font-ui) !important;
+  font-size: 11px;
+  font-weight: 500;
+  box-shadow: none !important;
+  transition: background 110ms ease, border-color 110ms ease, color 110ms ease;
+}
+
+.mini-btn:hover,
+.preset-btn:hover {
+  background: var(--surface-hi) !important;
+  border-color: var(--line-strong) !important;
+  color: var(--fg) !important;
+}
+
+.mini-btn.approve,
+.night-btn-yes {
+  background: var(--accent) !important;
+  border-color: var(--accent) !important;
+  color: var(--accent-fg) !important;
+  font-weight: 600 !important;
+}
+
+.mini-btn.approve:hover,
+.night-btn-yes:hover {
+  background: #ffd17d !important;
+  border-color: #ffd17d !important;
+  color: var(--accent-fg) !important;
+}
+
+.mini-btn.danger {
+  background: transparent !important;
+  border-color: rgba(224, 90, 71, 0.35) !important;
+  color: var(--red) !important;
+}
+
+.mini-btn.danger:hover {
+  background: rgba(224, 90, 71, 0.16) !important;
+  border-color: var(--red) !important;
+  color: #f48b7c !important;
+}
+
+.night-btn-no {
+  background: var(--surface) !important;
+  border-color: var(--line-strong) !important;
+  color: var(--fg) !important;
+}
+
+.night-btn-no:hover {
+  background: var(--surface-hi) !important;
+  border-color: var(--fg-muted) !important;
+}
+
+input[type='number'],
+input[type='text'] {
+  background: var(--bg-well);
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  color: var(--fg);
+  font-family: var(--font-mono);
+  outline: none;
+}
+
+input[type='number']:focus,
+input[type='text']:focus {
+  border-color: var(--accent-line);
+}
+
+/* ---- Pared-Back Radial Wheel (matte espresso, single amber accent) ---- */
+#radial-outer-deco {
+  display: none !important;
+}
+
+#radial-glass-bg {
+  inset: 7px;
+  background: var(--bg) !important;
+  border: 1px solid var(--line-strong) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  box-shadow: var(--shadow) !important;
+}
+
+.radial-wedge {
+  fill: var(--surface) !important;
+  stroke: var(--line) !important;
+  stroke-width: 1 !important;
+  filter: none !important;
+  transition: fill 110ms ease, stroke 110ms ease;
+}
+
+.radial-wedge:hover,
+.radial-item:hover .radial-wedge {
+  fill: var(--surface-hi) !important;
+  stroke: var(--accent-line) !important;
+}
+
+.radial-wedge.active,
+.radial-item.active .radial-wedge {
+  fill: var(--accent-bg) !important;
+  stroke: var(--accent-line) !important;
+}
+
+.radial-wedge.danger:hover,
+.radial-item.danger:hover .radial-wedge {
+  fill: rgba(224, 90, 71, 0.18) !important;
+  stroke: var(--red) !important;
+}
+
+.radial-icon .sp-fill {
+  fill: var(--fg-dim) !important;
+}
+.radial-icon .sp-stroke {
+  stroke: var(--fg-dim) !important;
+  fill: none !important;
+}
+.radial-item:hover .radial-icon .sp-fill,
+.radial-item.active .radial-icon .sp-fill {
+  fill: var(--accent) !important;
+}
+.radial-item:hover .radial-icon .sp-stroke,
+.radial-item.active .radial-icon .sp-stroke {
+  stroke: var(--accent) !important;
+}
+.radial-item.danger:hover .radial-icon .sp-fill {
+  fill: var(--red) !important;
+}
+.radial-item.danger:hover .radial-icon .sp-stroke {
+  stroke: var(--red) !important;
+}
+
+.radial-label {
+  fill: var(--fg) !important;
+  font-family: var(--font-ui) !important;
+  font-size: 10.5px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0 !important;
+  text-shadow: none !important;
+}
+
+.radial-item:hover .radial-label,
+.radial-item.active .radial-label {
+  fill: var(--accent) !important;
+}
+
+.radial-item.danger:hover .radial-label {
+  fill: var(--red) !important;
+}
+
+.radial-sub {
+  fill: var(--fg-muted) !important;
+  font-family: var(--font-mono) !important;
+  font-size: 7px !important;
+  font-weight: 500 !important;
+  text-shadow: none !important;
+}
+
+.radial-item:hover .radial-sub {
+  fill: var(--fg-dim) !important;
+}
+
+.radial-item.active .radial-sub {
+  fill: var(--green) !important;
+}
+
+/* Center hub & calm rotating gear (overrides inline SVG stroke colors cleanly) */
+#radial-center {
+  fill: var(--bg-well) !important;
+  stroke: var(--line-strong) !important;
+  stroke-width: 1 !important;
+  filter: none !important;
+}
+
+#radial-center:hover {
+  fill: var(--surface-hi) !important;
+  stroke: var(--accent-line) !important;
+  filter: none !important;
+}
+
+#radial-gear-rotor > g:first-child {
+  stroke: rgba(250, 240, 228, 0.08) !important;
+}
+
+#radial-gear-rotor > g:last-child {
+  stroke: rgba(140, 122, 112, 0.65) !important;
+  stroke-width: 1.4 !important;
+}
+
+#radial-hub-dial {
+  stroke: rgba(140, 122, 112, 0.55) !important;
+  stroke-width: 1.2 !important;
+  filter: none !important;
+}
+
+#radial-gear-inner {
+  stroke: rgba(246, 189, 96, 0.25) !important;
+  stroke-width: 1.1 !important;
+}
+
+#radial-menu.open.has-hint #radial-hub-dial,
+#radial-menu.open #radial-hub:hover #radial-hub-dial {
+  stroke: var(--accent) !important;
+  filter: none !important;
+}
+
+#radial-menu.open.has-hint #radial-gear-rotor > g:last-child,
+#radial-menu.open #radial-hub:hover #radial-gear-rotor > g:last-child {
+  stroke: var(--accent) !important;
+}
+
+#radial-hub-deco > circle:last-of-type {
+  fill: var(--bg-well) !important;
+  stroke: var(--line) !important;
+}
+
+#radial-hint {
+  fill: var(--fg-dim) !important;
+  font-family: var(--font-mono) !important;
+  font-size: 14px !important;
+  font-weight: 500 !important;
+  text-shadow: none !important;
+}
+
+#radial-menu.has-hint #radial-hint {
+  fill: var(--accent) !important;
+  font-size: 7.6px !important;
+  font-weight: 600 !important;
+}
+
+#radial-hub:hover #radial-hint {
+  fill: var(--accent) !important;
+}
+
+/* ---- Suit Wardrobe Modal ---- */
+#suit-modal {
+  padding: 12px 14px 10px !important;
+  gap: 10px !important;
+  width: min(560px, calc(100vw - 44px)) !important;
+  max-height: min(500px, calc(100vh - 64px)) !important;
+}
+
+.suit-active-pill {
+  background: var(--bg-well);
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 500;
+  padding: 2px 7px;
+}
+
+#suit-grid {
+  gap: 6px;
+  padding: 1px 2px 2px;
+}
+
+.suit-card {
+  background: var(--bg-well);
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  padding: 8px 6px 7px;
+  gap: 5px;
+  box-shadow: none;
+}
+
+.suit-card:hover {
+  transform: none;
+  background: var(--surface-hi);
+  border-color: var(--line-strong);
+}
+
+.suit-card.selected {
+  background: var(--accent-bg);
+  border-color: var(--accent);
+  box-shadow: none;
+}
+
+.suit-preview svg {
+  filter: none;
+}
+
+.suit-name {
+  font-family: var(--font-ui);
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--fg);
+}
+
+.suit-tag {
+  font-family: var(--font-mono);
+  font-size: 8px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  color: var(--fg-muted);
+}
+
+.suit-card.selected .suit-tag {
+  color: var(--accent);
+}
+
+.suit-modal-footer {
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  color: var(--fg-muted);
+  align-items: center;
+}
+
+.suit-weather-pill {
+  background: var(--bg-well);
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  color: var(--fg-dim);
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 500;
+  padding: 2px 7px;
+}
+
+.suit-weather-pill:hover {
+  background: var(--surface-hi);
+  border-color: var(--line-strong);
+  color: var(--fg);
+}
+
+.suit-weather-pill.is-cold {
+  border-color: rgba(138, 177, 125, 0.45);
+  color: var(--green);
+}
+
+.suit-weather-pill.is-hot {
+  border-color: rgba(242, 132, 92, 0.48);
+  color: var(--orange);
+}
+
+/* ---- Midnight Study Modal ---- */
+#night-modal {
+  padding: 14px 16px !important;
+  gap: 8px !important;
+  width: min(340px, calc(100vw - 44px)) !important;
+}
+
+.night-modal-question {
+  font-family: var(--font-ui);
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--fg);
+}
+
+.night-modal-sub {
+  font-family: var(--font-ui);
+  font-size: 11.5px;
+  color: var(--fg-muted);
+}
+
+/* ---- Pomodoro, Shelf, GitHub & Flow Prompt ---- */
+#pomo-panel,
+#shelf-panel,
+#github-panel {
+  padding: 12px 14px !important;
+  width: min(320px, calc(100vw - 48px)) !important;
+}
+
+.pomo-phase-pill {
+  background: var(--bg-well);
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.pomo-phase-pill.work {
+  border-color: var(--accent-line);
+  color: var(--accent);
+}
+
+.pomo-clock {
+  font-family: var(--font-mono);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--fg);
+}
+
+.pomo-cycle,
+.pomo-custom-row,
+.pomo-check {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--fg-dim);
+}
+
+.shelf-item {
+  background: var(--bg-well) !important;
+  border: 1px solid var(--line) !important;
+  border-radius: var(--r-sm) !important;
+  padding: 7px 8px;
+}
+
+.shelf-item:hover {
+  background: var(--surface-hi) !important;
+  border-color: var(--line-strong) !important;
+}
+
+.shelf-kind {
+  font-family: var(--font-mono) !important;
+  font-size: 8.5px;
+  font-weight: 600;
+  border-radius: 3px;
+  background: var(--surface-hi) !important;
+  color: var(--fg-dim) !important;
+}
+
+.shelf-kind.image {
+  background: rgba(138, 177, 125, 0.16) !important;
+  color: var(--green) !important;
+}
+
+.shelf-kind.text {
+  background: var(--accent-bg) !important;
+  color: var(--accent) !important;
+}
+
+.shelf-name {
+  font-family: var(--font-ui);
+  font-size: 11.5px;
+  color: var(--fg) !important;
+}
+
+.shelf-grip {
+  color: var(--fg-muted);
+}
+
+.shelf-item:hover .shelf-grip {
+  color: var(--accent);
+}
+
+#shelf-drop-well {
+  background: var(--bg-well);
+  border: 1px dashed var(--line-strong) !important;
+  border-radius: var(--r-sm);
+  color: var(--fg-muted) !important;
+  font-family: var(--font-mono) !important;
+  font-size: 10px;
+}
+
+#shelf-drop-well.over {
+  border-color: var(--accent) !important;
+  color: var(--accent) !important;
+  background: var(--accent-bg);
+}
+
+#shelf-badge {
+  background: var(--accent);
+  color: var(--accent-fg);
+  border: 1px solid var(--bg-well);
+  font-family: var(--font-mono);
+  font-weight: 700;
+  box-shadow: none;
+}
+
+#flow-prompt {
+  padding: 12px 14px !important;
+}
+
+#flow-prompt .flow-title {
+  font-family: var(--font-ui);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--fg);
+}
+
+/* ---- Qwen / AI Search Bar (matches Vesper/WezTerm prompt cleanly) ---- */
+#qwen-bar {
+  padding: 10px 12px !important;
+  gap: 8px !important;
+  width: min(540px, calc(100vw - 48px)) !important;
+}
+
+.qwen-tag {
+  background: var(--surface) !important;
+  border: 1px solid var(--line-strong) !important;
+  border-radius: var(--r-sm) !important;
+  color: var(--accent) !important;
+  font-family: var(--font-mono) !important;
+  font-size: 9.5px;
+  font-weight: 600;
+  padding: 2px 6px;
+}
+
+.qwen-tag.deep {
+  color: var(--rose) !important;
+  border-color: rgba(212, 140, 112, 0.45) !important;
+}
+
+#qwen-input {
+  color: var(--fg) !important;
+  font-family: var(--font-mono) !important;
+  font-size: 13.5px !important;
+  caret-color: var(--accent) !important;
+}
+
+#qwen-input::placeholder {
+  color: var(--fg-muted) !important;
+}
+
+.qwen-hint {
+  border-top: 1px solid var(--line) !important;
+  color: var(--fg-muted) !important;
+  font-family: var(--font-mono) !important;
+  font-size: 9.5px;
+}
+
+#qwen-output {
+  background: var(--bg-well) !important;
+  border: 1px solid var(--line) !important;
+  border-radius: var(--r-sm) !important;
+  color: var(--fg) !important;
+  font-family: var(--font-ui);
+  font-size: 12.5px;
+}
+
+#qwen-output.error {
+  border-color: rgba(224, 90, 71, 0.5) !important;
+  color: var(--red) !important;
+}
+
+#qwen-thinking {
+  background: var(--bg-well) !important;
+  border: 1px solid var(--line) !important;
+  border-radius: var(--r-sm) !important;
+  color: var(--fg-dim) !important;
+  font-family: var(--font-mono) !important;
+}
+
+#qwen-thinking summary {
+  color: var(--rose) !important;
+}
+
+#qwen-confirm {
+  background: var(--accent-bg) !important;
+  border: 1px solid var(--accent-line) !important;
+  border-radius: var(--r-sm) !important;
+}
+
+#qwen-confirm-text {
+  color: var(--fg) !important;
+  font-family: var(--font-ui);
+}
+
+/* ---- Spotify Card, Status Toasts, Agent Cards & Hover Cloud ---- */
+#spotify-card {
+  padding: 10px 12px !important;
+}
+
+#sp-art {
+  border-radius: var(--r-sm);
+}
+
+#sp-title {
+  font-family: var(--font-ui);
+  font-weight: 600;
+  color: var(--fg);
+}
+
+#sp-artist {
+  font-family: var(--font-ui);
+  color: var(--fg-muted);
+}
+
+.sp-progress-bar {
+  background: var(--surface-hi);
+  border-radius: 2px;
+}
+
+#sp-progress-fill {
+  background: var(--accent);
+}
+
+.sp-eq i {
+  background: var(--accent);
+}
+
+#say {
+  padding: 5px 10px;
+  font-family: var(--font-ui);
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--fg);
+}
+
+.cloud-pill {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  color: var(--fg-dim);
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.agent-card {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-left: 2px solid var(--accent);
+  border-radius: var(--r-sm);
+  box-shadow: var(--shadow);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.agent-card.thinking { border-left-color: var(--rose); }
+.agent-card.done { border-left-color: var(--green); }
+.agent-card.error { border-left-color: var(--red); }
+
+.agent-head {
+  font-family: var(--font-ui);
+  color: var(--fg);
+}
+
+.agent-badge {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  color: var(--accent);
+  font-family: var(--font-mono);
+}
+
+.agent-prompt {
+  color: var(--fg-dim);
+}
+
+/* ---- Comic Bubble (flat warm cream/sand speech bubble, no glow) ---- */
+#comic-bubble {
+  background: var(--fg-sand) !important;
+  color: var(--bg-well) !important;
+  border: 1.5px solid var(--bg-well) !important;
+  border-radius: var(--r) !important;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.38) !important;
+  font-family: var(--font-ui) !important;
+  font-weight: 600 !important;
+  font-size: 11.5px !important;
+}
+
+.comic-dots i {
+  background: var(--fg-sand) !important;
+  border: 1.5px solid var(--bg-well) !important;
+  box-shadow: none !important;
+}
+
+/* ---- Drop Halo & Bed Wake Tooltip ---- */
+#drop-halo {
+  background: rgba(28, 22, 20, 0.85);
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--r);
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+#drop-halo span {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  color: var(--fg-dim);
+}
+
+#buddy-anchor.is-snag-ready #drop-halo {
+  border-color: var(--accent);
+  background: rgba(28, 22, 20, 0.94);
+  box-shadow: none;
+}
+
+#buddy-anchor.is-snag-ready #drop-halo span {
+  color: var(--accent);
+}
+
+.bed-wake-tip {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  color: var(--fg-dim);
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  box-shadow: none;
+}
