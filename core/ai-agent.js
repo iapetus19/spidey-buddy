@@ -297,7 +297,10 @@ class AIAgent {
       };
     }
     if (name === 'list_windows') {
-      const wins = (await this.aerospace?.listWindows()) || [];
+      if (!this.aerospace?.isLikelyRunning()) {
+        return { count: 0, windows: [], message: 'AeroSpace is not installed or running.' };
+      }
+      const wins = (await this.aerospace.listWindows()) || [];
       return { count: wins.length, windows: wins.slice(0, 30) };
     }
     if (name === 'spotify_status') {
@@ -344,7 +347,7 @@ class AIAgent {
   async executeMutation(name, args = {}) {
     if (name === 'aerospace_move_window') {
       if (!this.aerospace?.isAvailable()) {
-        return { ok: false, message: 'AeroSpace is not available.' };
+        return { ok: false, message: 'AeroSpace is not installed or running.' };
       }
       const workspace = String(args.workspace || '').trim();
       if (!workspace) return { ok: false, message: 'Missing target workspace.' };

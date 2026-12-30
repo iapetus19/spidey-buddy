@@ -7,7 +7,7 @@ module.exports = {
     requireOptionToClick: false,
   },
   ui: {
-    fallbackBarHeight: 32,
+    fallbackBarHeight: 0,
     edgePadding: 20,
     hangThreadLength: 30,
     defaultPosture: 'hang',

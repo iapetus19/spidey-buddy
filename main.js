@@ -253,18 +253,38 @@ function closeQwenBar() {
   pushState();
 }
 
+function findBinary(name, extraPaths = []) {
+  const pathDirs = (process.env.PATH || '').split(path.delimiter).filter(Boolean);
+  const candidates = [...extraPaths, ...pathDirs.map((d) => path.join(d, name))];
+  return (
+    candidates.find((p) => {
+      try {
+        return fs.existsSync(p);
+      } catch {
+        return false;
+      }
+    }) || null
+  );
+}
+
 function getSketchyBarHeight() {
-  const bin = SKETCHYBAR_PATHS.find((p) => fs.existsSync(p));
-  if (!bin) return Promise.resolve(config.ui.fallbackBarHeight);
+  const rawFallback = Number(config.ui.fallbackBarHeight);
+  const fallback = Number.isFinite(rawFallback) && rawFallback >= 0 ? rawFallback : 0;
+  const bin = findBinary('sketchybar', SKETCHYBAR_PATHS);
+  if (!bin) return Promise.resolve(fallback);
   return new Promise((resolve) => {
-    execFile(bin, ['--query', 'bar'], { timeout: 1000 }, (err, stdout) => {
-      if (err || !stdout) return resolve(config.ui.fallbackBarHeight);
+    execFile(bin, ['--query', 'bar'], { timeout: 1500 }, (err, stdout) => {
+      if (err || !stdout) return resolve(fallback);
       try {
         const parsed = JSON.parse(stdout);
+        const pos = String(parsed.position || 'top').toLowerCase();
+        const hidden =
+          parsed.hidden === true || String(parsed.hidden || '').toLowerCase() === 'on';
+        if (pos === 'bottom' || hidden) return resolve(0);
         const h = Number(parsed.height);
-        resolve(Number.isFinite(h) && h > 0 ? h : config.ui.fallbackBarHeight);
+        resolve(Number.isFinite(h) && h > 0 ? h : fallback);
       } catch {
-        resolve(config.ui.fallbackBarHeight);
+        resolve(fallback);
       }
     });
   });

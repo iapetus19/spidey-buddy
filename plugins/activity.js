@@ -57,7 +57,7 @@ module.exports = {
         const now = Date.now();
 
         // Only query AeroSpace when the user is active and at most every 3s.
-        if (!asleep && now - this._lastAppCheck >= 3000 && ctx.aerospace?.isAvailable()) {
+        if (!asleep && now - this._lastAppCheck >= 3000 && ctx.aerospace?.isLikelyRunning()) {
           this._lastAppCheck = now;
           const focused = await ctx.aerospace.getFocusedWindow();
           if (this._destroyed) return;

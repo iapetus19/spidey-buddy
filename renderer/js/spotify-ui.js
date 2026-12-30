@@ -17,7 +17,7 @@
   function positionCard(isRadialOpen) {
     const bw = currentMetrics.bounds?.width || window.innerWidth;
     const bh = currentMetrics.bounds?.height || window.innerHeight;
-    const barH = currentMetrics.barHeight || 32;
+    const barH = Number.isFinite(currentMetrics.barHeight) ? Math.max(0, currentMetrics.barHeight) : 32;
 
     let cx = bw / 2;
     let topY = barH + 20;
