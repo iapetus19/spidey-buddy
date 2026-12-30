@@ -11,6 +11,9 @@ const { ensureCompiledHelper } = require('./core/swift-helper');
 const { SessionStore } = require('./core/session-store');
 const PluginManager = require('./plugins/index');
 const config = require('./plugins/config');
+const { createHaptics } = require('./main/haptics');
+const { createPomodoro } = require('./main/pomodoro');
+const { createSuitsNight } = require('./main/suits-night');
 
 // Never let an uncaught error spawn a blocking Electron modal behind the fullscreen overlay.
 function handleSafeMainError(kind, err) {
@@ -92,61 +95,12 @@ let cursorInterval = null;
 let sayTimer = null;
 let exprTimer = null;
 let shuttingDown = false;
-let hapticProc = null;
-let hapticInitPromise = null;
-let lastHapticAt = 0;
-
-function initHapticHelper() {
-  if (process.platform !== 'darwin') return Promise.resolve(null);
-  if (hapticProc && !hapticProc.killed && hapticProc.stdin && !hapticProc.stdin.destroyed) {
-    return Promise.resolve(hapticProc);
-  }
-  if (hapticInitPromise) return hapticInitPromise;
-  const src = path.join(__dirname, 'helpers', 'haptic.swift');
-  hapticInitPromise = ensureCompiledHelper(src, 'haptic', app.getPath('userData'))
-    .then((binPath) => {
-      if (!binPath || shuttingDown) return null;
-      const proc = spawn(binPath, [], { stdio: ['pipe', 'ignore', 'ignore'] });
-      proc.stdin?.on('error', () => {});
-      proc.on('exit', () => {
-        if (hapticProc === proc) hapticProc = null;
-      });
-      proc.on('error', () => {
-        if (hapticProc === proc) hapticProc = null;
-      });
-      hapticProc = proc;
-      return proc;
-    })
-    .catch((err) => {
-      console.error('[haptic] startup failed:', err.message);
-      return null;
-    })
-    .finally(() => {
-      hapticInitPromise = null;
-    });
-  return hapticInitPromise;
-}
-
-function triggerHaptic(pattern = 'alignment') {
-  if (process.platform !== 'darwin' || shuttingDown) return;
-  const now = Date.now();
-  if (now - lastHapticAt < 40) return;
-  lastHapticAt = now;
-  const clean = pattern === 'level' || pattern === 'generic' ? pattern : 'alignment';
-  if (hapticProc && !hapticProc.killed && hapticProc.stdin && !hapticProc.stdin.destroyed) {
-    try {
-      hapticProc.stdin.write(clean + '\n');
-    } catch {}
-  } else {
-    initHapticHelper()
-      .then((proc) => {
-        if (proc && !proc.killed && proc.stdin && !proc.stdin.destroyed) {
-          try { proc.stdin.write(clean + '\n'); } catch {}
-        }
-      })
-      .catch(() => {});
-  }
-}
+const { initHapticHelper, triggerHaptic, stopHapticHelper } = createHaptics({
+  app,
+  ensureCompiledHelper,
+  rootDir: __dirname,
+  isShuttingDown: () => shuttingDown,
+});
 let selfDragActive = false;
 let selfDragStartedAt = 0;
 let selfDragIgnoreTimer = null;
@@ -352,154 +306,20 @@ async function buildMetrics() {
   };
 }
 
-function getPomoRemainingMs(now = Date.now()) {
-  const p = state.pomo;
-  if (!p.active) return 0;
-  if (p.paused) return Math.max(0, p.remainingMs);
-  return Math.max(0, p.endAt - now);
-}
-
-function formatClock(sec) {
-  const s = Math.max(0, Math.ceil(sec));
-  const m = Math.floor(s / 60);
-  const r = s % 60;
-  return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
-}
-
-function startPomodoro({ workMinutes, breakMinutes, autoRepeat, phase = 'work' } = {}) {
-  const w = Math.max(1, Math.min(180, Number(workMinutes) || state.pomo.workMinutes || 25));
-  const b = Math.max(
-    0,
-    Math.min(60, breakMinutes === undefined ? state.pomo.breakMinutes ?? 5 : Number(breakMinutes))
-  );
-  const repeat = autoRepeat === undefined ? state.pomo.autoRepeat : Boolean(autoRepeat);
-  const mins = phase === 'break' ? Math.max(1, b || 5) : w;
-
-  state.pomo = {
-    active: true,
-    paused: false,
-    phase,
-    workMinutes: w,
-    breakMinutes: b,
-    autoRepeat: repeat,
-    cycle: 1,
-    endAt: Date.now() + mins * 60000,
-    remainingMs: mins * 60000,
-  };
-  state.flowPrompt = false;
-  state.pinnedExpression = null;
-  closePanels();
-  setInteractive(false);
-
-  if (phase === 'work') {
-    talk(`Symbiote Focus: ${w}m (+${b}m rest)`, 'venom', 3000);
-    sendToRenderer('buddy:event', { type: 'pomo-phase', phase: 'work' });
-  } else {
-    talk(`Break time! ${mins}m chill & swing`, 'celebrate', 3400);
-    sendToRenderer('buddy:event', { type: 'pomo-phase', phase: 'break' });
-  }
-  pushState(true);
-}
-
-function transitionPomoPhase(skipped = false) {
-  const p = state.pomo;
-  if (!p.active) return;
-
-  if (p.phase === 'work') {
-    if (p.breakMinutes > 0) {
-      p.phase = 'break';
-      p.paused = false;
-      p.endAt = Date.now() + p.breakMinutes * 60000;
-      p.remainingMs = p.breakMinutes * 60000;
-      state.flowPrompt = false;
-      talk(
-        skipped
-          ? `Switched to ${p.breakMinutes}m rest — time to swing!`
-          : `Work done! ${p.breakMinutes}m rest — stretch & swing!`,
-        'celebrate',
-        4500
-      );
-      sendToRenderer('buddy:event', { type: 'pomo-phase', phase: 'break' });
-      pushState(true);
-      return;
-    }
-    p.active = false;
-    p.phase = 'idle';
-    p.endAt = 0;
-    p.remainingMs = 0;
-    state.flowPrompt = true;
-    talk('Focus block complete!', 'celebrate', 4500);
-    sendToRenderer('buddy:event', { type: 'pomo-phase', phase: 'idle' });
-    pushState(true);
-    return;
-  }
-
-  // Ending break phase
-  if (p.autoRepeat || skipped) {
-    p.cycle += 1;
-    p.phase = 'work';
-    p.paused = false;
-    p.endAt = Date.now() + p.workMinutes * 60000;
-    p.remainingMs = p.workMinutes * 60000;
-    talk(`Cycle ${p.cycle} — Venom focus (${p.workMinutes}m)!`, 'venom', 3400);
-    sendToRenderer('buddy:event', { type: 'pomo-phase', phase: 'work' });
-    pushState(true);
-  } else {
-    p.active = false;
-    p.phase = 'idle';
-    p.endAt = 0;
-    p.remainingMs = 0;
-    talk('Pomodoro complete! Great work.', 'happy', 4000);
-    sendToRenderer('buddy:event', { type: 'pomo-phase', phase: 'idle' });
-    pushState(true);
-  }
-}
-
-function handlePomoAction(action, payload = {}) {
-  const p = state.pomo;
-  if (action === 'start') {
-    return startPomodoro(payload);
-  }
-  if (action === 'pause') {
-    if (!p.active || p.paused) return;
-    p.remainingMs = getPomoRemainingMs();
-    p.paused = true;
-    talk('Timer paused.', 'thinking', 1800);
-    return pushState(true);
-  }
-  if (action === 'resume') {
-    if (!p.active || !p.paused) return;
-    p.endAt = Date.now() + Math.max(1000, p.remainingMs);
-    p.paused = false;
-    talk(p.phase === 'work' ? 'Back in Venom focus.' : 'Back to break!', p.phase === 'work' ? 'venom' : 'happy', 2000);
-    return pushState(true);
-  }
-  if (action === 'extend') {
-    if (!p.active) return;
-    const addMins = Math.max(1, Math.min(60, Number(payload?.minutes) || 5));
-    if (p.paused) p.remainingMs += addMins * 60000;
-    else p.endAt += addMins * 60000;
-    talk(`+${addMins}m added.`, p.phase === 'work' ? 'venom' : 'happy', 2000);
-    return pushState(true);
-  }
-  if (action === 'skip') {
-    if (!p.active) return;
-    return transitionPomoPhase(true);
-  }
-  if (action === 'stop') {
-    p.active = false;
-    p.paused = false;
-    p.phase = 'idle';
-    p.endAt = 0;
-    p.remainingMs = 0;
-    state.flowPrompt = false;
-    closePanels();
-    setInteractive(false);
-    talk('Pomodoro stopped.', 'sweat', 2000);
-    sendToRenderer('buddy:event', { type: 'pomo-phase', phase: 'idle' });
-    return pushState(true);
-  }
-}
+const {
+  getPomoRemainingMs,
+  formatClock,
+  startPomodoro,
+  transitionPomoPhase,
+  handlePomoAction,
+} = createPomodoro({
+  state,
+  closePanels: () => closePanels(),
+  setInteractive: (v) => setInteractive(v),
+  talk: (...args) => talk(...args),
+  sendToRenderer: (...args) => sendToRenderer(...args),
+  pushState: (force) => pushState(force),
+});
 
 function getMergedAccessories(asleep, venomMode, breakMode, lowBattery) {
   const merged = new Set(state.manualAccessories);
@@ -1014,139 +834,26 @@ function createWindow(metrics) {
   return win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
 }
 
-const VALID_SUITS = new Set([
-  'classic', 'symbiote', 'noir', 'scarlet', 'mk2', 'secret-war', 'stark',
-  'negative', 'insulated', 'punk', 'fear-itself', 'big-time', 'mk3',
-  '2099-black', 'iron-spider', 'velocity', 'mk4', 'spirit', '2099-white', 'vintage',
-]);
-
-function getSuitPrefsPath() {
-  return path.join(app.getPath('userData'), 'prefs.json');
-}
-
-function getNightDateKey(d = new Date()) {
-  const y = d.getFullYear();
-  const mo = String(d.getMonth() + 1).padStart(2, '0');
-  const da = String(d.getDate()).padStart(2, '0');
-  return `${y}-${mo}-${da}`;
-}
-
-function loadSuitPrefs() {
-  try {
-    const p = getSuitPrefsPath();
-    if (fs.existsSync(p)) {
-      const parsed = JSON.parse(fs.readFileSync(p, 'utf8'));
-      if (parsed && typeof parsed.suit === 'string' && VALID_SUITS.has(parsed.suit)) {
-        state.suit = parsed.suit;
-      }
-      if (parsed && typeof parsed.nightPromptedDate === 'string') {
-        state.nightPromptedDate = parsed.nightPromptedDate;
-      }
-    }
-  } catch {}
-}
-
-function saveSuitPrefs() {
-  try {
-    const p = getSuitPrefsPath();
-    fs.mkdirSync(path.dirname(p), { recursive: true });
-    let prev = {};
-    if (fs.existsSync(p)) {
-      try { prev = JSON.parse(fs.readFileSync(p, 'utf8')) || {}; } catch {}
-    }
-    prev.suit = state.suit;
-    prev.nightPromptedDate = state.nightPromptedDate;
-    fs.writeFileSync(p, JSON.stringify(prev, null, 2), 'utf8');
-  } catch {}
-}
-
-function triggerNightCheckin(manual = false) {
-  if (shuttingDown || isHibernated || isFullscreenHidden) return;
-  if (webSaverActive) stopWebSaver(false);
-  closePanels();
-  state.nightMode = 'ask';
-  if (!manual) {
-    state.nightPromptedDate = getNightDateKey();
-    saveSuitPrefs();
-  }
-  setInteractive(true);
-  sendToRenderer('buddy:event', { type: 'night', phase: 'ask' });
-  pushState(true);
-}
-
-function setNightMode(mode) {
-  const valid = new Set(['none', 'ask', 'batman', 'bed']);
-  const next = valid.has(mode) ? mode : 'none';
-  if (next === 'ask') {
-    triggerNightCheckin(true);
-    return;
-  }
-  closePanels();
-  state.nightMode = next;
-  setInteractive(false);
-  sendToRenderer('buddy:event', { type: 'night', phase: next === 'none' ? 'wake' : next });
-  pushState(true);
-}
-
-function checkMidnightRoutine() {
-  if (shuttingDown || isHibernated || isFullscreenHidden) return;
-  const now = new Date();
-  const hour = now.getHours();
-
-  // Auto-retire Batman mode in the morning (5 AM+)
-  if (hour >= 5 && state.nightMode === 'batman') {
-    setNightMode('none');
-    return;
-  }
-
-  // After midnight (12:00 AM - 3:59 AM), prompt once per night when idle/free
-  if (hour >= 0 && hour < 4) {
-    const todayKey = getNightDateKey(now);
-    if (state.nightPromptedDate === todayKey) return;
-    if (state.nightMode !== 'none') return;
-    if (webSaverActive || state.pomo.active || state.aiOpen || state.suitsOpen || state.grabbed || state.dragActive) {
-      return;
-    }
-    triggerNightCheckin(false);
-  }
-}
-
-function handleNightPowerEvent(kind) {
-  if (kind === 'suspend') {
-    if (state.nightMode === 'ask') {
-      state.nightMode = 'none';
-      pushState(true);
-    }
-    return;
-  }
-  if (kind === 'wake') {
-    // Reopening the laptop lid after going to bed wakes Spidey right back up
-    if (state.nightMode === 'bed') {
-      setNightMode('none');
-    } else if (state.nightMode === 'batman' && new Date().getHours() >= 5) {
-      setNightMode('none');
-    }
-  }
-}
-
-function setSuit(id, { temporary = false } = {}) {
-  if (id === null && temporary) {
-    state.tempSuit = null;
-    pushState(true);
-    return true;
-  }
-  const clean = String(id || '').trim();
-  if (!VALID_SUITS.has(clean)) return false;
-  if (temporary) {
-    state.tempSuit = clean;
-  } else {
-    state.suit = clean;
-    state.tempSuit = null;
-    saveSuitPrefs();
-  }
-  pushState(true);
-  return true;
-}
+const {
+  VALID_SUITS,
+  loadSuitPrefs,
+  saveSuitPrefs,
+  triggerNightCheckin,
+  setNightMode,
+  checkMidnightRoutine,
+  handleNightPowerEvent,
+  setSuit,
+} = createSuitsNight({
+  app,
+  state,
+  closePanels: () => closePanels(),
+  setInteractive: (v) => setInteractive(v),
+  sendToRenderer: (...args) => sendToRenderer(...args),
+  pushState: (force) => pushState(force),
+  isSuppressed: () => shuttingDown || isHibernated || isFullscreenHidden,
+  isWebSaverActive: () => webSaverActive,
+  stopWebSaver: (caught) => stopWebSaver(caught),
+});
 
 function closePanels() {
   state.menu = false;
