@@ -223,7 +223,11 @@ function setInteractive(active, force = false) {
   if (!win || win.isDestroyed()) return;
   if (!force && next === lastInteractive) return;
   lastInteractive = next;
-  win.setIgnoreMouseEvents(!next, { forward: true });
+  if (next) {
+    win.setIgnoreMouseEvents(false);
+  } else {
+    win.setIgnoreMouseEvents(true, { forward: true });
+  }
 }
 
 function resolveTargetDisplay() {
@@ -268,6 +272,7 @@ function closeQwenBar() {
   aiAgent?.cancelActive();
   win.blur();
   win.setFocusable(false);
+  win.setAlwaysOnTop(true, 'status', 1);
   lastInteractive = false;
   win.setIgnoreMouseEvents(true, { forward: true });
   sendToRenderer('buddy:ai', { open: false, busy: false });

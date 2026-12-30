@@ -1519,6 +1519,15 @@
       localY >= 0 &&
       localY <= (metrics.bounds?.height || window.innerHeight);
 
+    if (!selfDragging && !dragActive && !grabbing) {
+      const optionLock = Boolean(metrics.requireOptionToClick && !anyPanelOpen());
+      if (!optionLock) {
+        const el = insideDisplay ? document.elementFromPoint(localX, localY) : null;
+        const hit = el instanceof Element ? el.closest('.hit') : null;
+        setInteractive(Boolean(anyPanelOpen() || hit));
+      }
+    }
+
     if (dragActive && insideDisplay) {
       handleDragFollow(localX, localY);
     }
