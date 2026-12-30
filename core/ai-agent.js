@@ -312,11 +312,62 @@ class AIAgent {
     return { error: `Unknown read-only tool: ${name}` };
   }
 
-  describeMutation(name, args) {
+  describeMutation(name, args = {}) {
     if (name === 'aerospace_move_window') {
       const target = args.app || (args.windowId ? `window #${args.windowId}` : 'focused window');
       return `Move ${target} → workspace ${args.workspace}`;
     }
+    if (name === 'start_focus_timer') {
+      if (['stop', 'pause', 'resume', 'skip'].includes(args.action)) {
+        return `Pomodoro: ${args.action}`;
+      }
+      const w = Math.max(1, Math.min(180, Number(args.workMinutes ?? args.minutes) || 25));
+      const b = Math.max(0, Math.min(60, Number(args.breakMinutes ?? (w >= 40 ? 15 : 5))));
+      return `Start ${w}+${b}m Pomodoro`;
+    }
+    if (name === 'set_spidey_posture') {
+      return `Set Spidey posture: ${args.posture || 'corner'}`;
+    }
+    if (name === 'spotify_control') {
+      return `Spotify: ${args.action}`;
+    }
+    if (name === 'launch_workspace_preset') {
+      return `Activate workspace preset: ${args.preset || 'dev'}`;
+    }
+    if (name === 'append_memory_note') {
+      const preview = String(args.note || '').replace(/[\r\n]+/g, ' ').trim().slice(0, 60);
+      return `Save note: "${preview}"`;
+    }
+    return `Run ${name}`;
+  }
+
+  async executeMutation(name, args = {}) {
+    if (name === 'aerospace_move_window') {
+      if (!this.aerospace?.isAvailable()) {
+        return { ok: false, message: 'AeroSpace is not available.' };
+      }
+      const workspace = String(args.workspace || '').trim();
+      if (!workspace) return { ok: false, message: 'Missing target workspace.' };
+
+      let windowId = args.windowId ? String(args.windowId).trim() : '';
+      if (!windowId && args.app) {
+        const needle = String(args.app).toLowerCase();
+        const wins = await this.aerospace.listWindows();
+        const match = wins.find((w) => (w.appName || '').toLowerCase().includes(needle));
+        if (!match) return { ok: false, message: `No window found for "${args.app}".` };
+        windowId = match.windowId;
+      }
+      if (!windowId) {
+        const focused = await this.aerospace.getFocusedWindow();
+        if (!focused?.windowId) return { ok: false, message: 'No focused window found.' };
+        windowId = focused.windowId;
+      }
+      const moved = await this.aerospace.moveWindowToWorkspace(windowId, workspace);
+      return moved
+        ? { ok: true, message: `Moved window to workspace ${workspace}.` }
+        : { ok: false, message: 'Failed to move window.' };
+    }
+
     if (name === 'start_focus_timer') {
       if (['stop', 'pause', 'resume', 'skip'].includes(args.action)) {
         this.bus.emit('event', { type: 'focus', action: args.action });
@@ -335,9 +386,6 @@ class AIAgent {
     }
 
     if (name === 'spotify_control') {
-      return `Spotify: ${args.action}`;
-    }
-    if (name === 'spotify_control') {
       if (!['playpause', 'play', 'pause', 'next', 'previous'].includes(args.action)) {
         return { ok: false, message: 'Unsupported Spotify action.' };
       }
@@ -346,13 +394,11 @@ class AIAgent {
     }
 
     if (name === 'launch_workspace_preset') {
-      return `Activate workspace preset: ${args.preset || 'dev'}`;
-    }
-    if (name === 'launch_workspace_preset') {
       const preset = args.preset === 'chill' ? 'chill' : 'dev';
       this.bus.emit('preset:run', { name: preset });
       return { ok: true, message: `Launching ${preset} preset.` };
     }
+
     if (name === 'append_memory_note') {
       const clean = String(args.note || '').replace(/[\r\n]+/g, ' ').trim().slice(0, 240);
       if (!clean) return { ok: false, message: 'Empty note.' };
