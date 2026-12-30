@@ -405,7 +405,7 @@
   function setInteractive(active) {
     const next = Boolean(active);
     if (selfDragging && next) return;
-    if ((state.aiOpen || grabbing) && !next) return;
+    if ((anyPanelOpen() || grabbing) && !next) return;
     if (next === lastInteractive) return;
     lastInteractive = next;
     window.buddy.setInteractive(next);

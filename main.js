@@ -192,6 +192,20 @@ function sendToRenderer(channel, payload) {
   win.webContents.send(channel, payload);
 }
 
+function hasOpenPanel() {
+  return Boolean(
+    state.menu ||
+      state.pomoOpen ||
+      state.spotifyOpen ||
+      state.suitsOpen ||
+      state.shelfOpen ||
+      state.githubOpen ||
+      state.flowPrompt ||
+      state.aiOpen ||
+      state.nightMode === 'ask'
+  );
+}
+
 function endSelfDrag() {
   if (!selfDragActive) return;
   selfDragActive = false;
@@ -199,13 +213,15 @@ function endSelfDrag() {
   clearTimeout(selfDragIgnoreTimer);
   selfDragIgnoreTimer = null;
   sendToRenderer('buddy:event', { type: 'self-drag', active: false });
+  if (hasOpenPanel()) setInteractive(true, true);
 }
 
-function setInteractive(active) {
+function setInteractive(active, force = false) {
   const next = Boolean(active);
   if (selfDragActive && next) return;
-  if ((state.aiOpen || state.grabbed) && !next) return;
-  if (!win || win.isDestroyed() || next === lastInteractive) return;
+  if ((hasOpenPanel() || state.grabbed) && !next) return;
+  if (!win || win.isDestroyed()) return;
+  if (!force && next === lastInteractive) return;
   lastInteractive = next;
   win.setIgnoreMouseEvents(!next, { forward: true });
 }
@@ -600,9 +616,12 @@ function applyOverlayFlags() {
     visibleOnFullScreen: false,
     skipTransformProcessType: true,
   });
-  if (!state.aiOpen && !state.grabbed) {
+  if (!hasOpenPanel() && !state.grabbed) {
     lastInteractive = false;
     win.setIgnoreMouseEvents(true, { forward: true });
+  } else if (!selfDragActive) {
+    lastInteractive = true;
+    win.setIgnoreMouseEvents(false, { forward: true });
   }
 }
 
@@ -881,7 +900,7 @@ function setupIpc() {
       const opening = !(state.menu || state.pomoOpen || state.spotifyOpen || state.suitsOpen || state.shelfOpen || state.githubOpen);
       closePanels();
       state.menu = opening;
-      if (!opening) setInteractive(false);
+      setInteractive(opening, opening);
       return pushState();
     }
 
