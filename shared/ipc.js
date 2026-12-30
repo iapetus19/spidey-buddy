@@ -13,6 +13,7 @@ const IPC_SEND = Object.freeze({
   AI_CONFIRM: 'buddy:ai-confirm',
   AI_CLOSE: 'buddy:ai-close',
   START_DRAG: 'buddy:start-drag',
+  LINK_ACTION: 'buddy:link-action',
 });
 
 const IPC_ON = Object.freeze({
