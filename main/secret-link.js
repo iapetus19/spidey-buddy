@@ -58,22 +58,18 @@ function classifyWeather(info) {
 }
 
 function writeSecureJson(filePath, obj) {
+  if (!safeStorage.isEncryptionAvailable()) {
+    throw new Error("Couldn't store the link safely, so pairing is off.");
+  }
   const json = JSON.stringify(obj);
   fs.mkdirSync(path.dirname(filePath), { recursive: true });
-  if (safeStorage.isEncryptionAvailable()) {
-    fs.writeFileSync(filePath, safeStorage.encryptString(json));
-  } else {
-    fs.writeFileSync(filePath, Buffer.from(json, 'utf8'));
-  }
+  fs.writeFileSync(filePath, safeStorage.encryptString(json), { mode: 0o600 });
 }
 
 function readSecureJson(filePath) {
-  if (!fs.existsSync(filePath)) return null;
+  if (!fs.existsSync(filePath) || !safeStorage.isEncryptionAvailable()) return null;
   const buf = fs.readFileSync(filePath);
-  const json = safeStorage.isEncryptionAvailable()
-    ? safeStorage.decryptString(buf)
-    : buf.toString('utf8');
-  return JSON.parse(json);
+  return JSON.parse(safeStorage.decryptString(buf));
 }
 
 function createSecretLink({
