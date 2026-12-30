@@ -37,6 +37,8 @@ He hangs from your top menu bar or SketchyBar, tracks Pomodoro sprints, snags dr
 ### Homebrew (Cask)
 
 ```bash
+brew tap iapetus19/tap
+brew trust iapetus19/tap
 brew install --cask iapetus19/tap/spidey-buddy
 ```
 
