@@ -4,9 +4,7 @@ Spidey Buddy is a macOS desktop overlay built with Electron and native Swift hel
 
 He hangs from your top menu bar or SketchyBar, tracks Pomodoro sprints, snags dragged files into a quick drop shelf with offline Apple Vision OCR, monitors system vitals, GitHub CI/PRs, and Spotify playback, exposes a local authenticated HTTP event API for dotfiles and coding agents, and optionally connects to a local Ollama model.
 
-<!--
-![Spidey Buddy hanging from the top bar](./docs/media/hero.png)
--->
+![Spidey Buddy hanging from SketchyBar](./docs/media/top_hero.png)
 
 ## Contents
 
@@ -88,6 +86,10 @@ npm start               # run Electron directly
 
 ## Features
 
+| Suit Wardrobe (20 Suits and Weather Gear) | Pomodoro Focus and Presets |
+| :---: | :---: |
+| ![Spider-Man Suits wardrobe](./docs/media/suits.png) | ![Pomodoro Focus panel](./docs/media/pomodoro.png) |
+
 ### Postures, Physics, and Haptics
 - Four postures: `hang` (pendulum web thread anchored beneath the top bar), `patrol` (crawling screen edges), `corner`, and `perch`.
 - Direct mouse interaction: click and drag to grab and throw Spidey across the display, move the cursor across his head to pat him, or hop displays from the radial menu or menu bar tray.
@@ -112,18 +114,12 @@ Open the Suit Wardrobe from the radial menu or menu bar tray to switch suits liv
 
 Includes an optional late-night prompt allowing you to switch into late-night study mode or send Spidey to bed.
 
-<!--
-![Suit Wardrobe modal](./docs/media/suit-wardrobe.png)
--->
 
 ### Drop Shelf, Mid-Air Web Snag, and Offline Vision OCR
 - Drag files, images, or text near Spidey and release. `helpers/drag-watch.swift` detects the drag proximity and hands off the payload so Spidey snags and stashes it in the Drop Shelf (up to 12 items by default; inline images up to 20 MB, WebP quality 82).
 - Drag stashed items back out of the Drop Shelf into any macOS app.
 - Run local OCR on dropped images using `helpers/vision-ocr.swift` (Apple Vision framework, 100% offline).
 
-<!--
-![Radial menu and Drop Shelf](./docs/media/radial-menu.png)
--->
 
 ### Pomodoro Focus Timer
 - Built-in presets: `25+5`, `45+15`, `50+10`, and `15+3`, plus custom intervals and flow extensions (`timers.flowExtendMinutes: 15`).
@@ -153,9 +149,6 @@ Tool execution is split into two strict tiers:
 - **Read-only tools (run immediately):** `system_vitals_summary`, `list_windows`, `spotify_status`, `read_memory_notes`.
 - **Mutating tools (require explicit 1-click confirmation before running):** `aerospace_move_window`, `start_focus_timer`, `set_spidey_posture`, `spotify_control`, `launch_workspace_preset`, `append_memory_note`.
 
-<!--
-![Pomodoro, Spotify, and AI Command Bar](./docs/media/panels.png)
--->
 
 ---
 
@@ -173,9 +166,6 @@ Tool execution is split into two strict tiers:
 
 Menu bar tray items: **Suit Wardrobe**, **Drop Shelf**, **Pomodoro Focus**, **Switch Display**, **Launch at Login**, **Check for Updates...**, and **Quit Spidey**.
 
-<!--
-![macOS menu bar tray menu](./docs/media/menubar-tray.png)
--->
 
 ---
 
