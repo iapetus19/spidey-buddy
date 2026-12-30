@@ -14,6 +14,9 @@ const config = require('./plugins/config');
 const { createHaptics } = require('./main/haptics');
 const { createPomodoro } = require('./main/pomodoro');
 const { createSuitsNight } = require('./main/suits-night');
+const { createFullscreen } = require('./main/fullscreen');
+const { createWebSaver } = require('./main/web-saver');
+const { createDragSnag } = require('./main/drag-snag');
 
 // Never let an uncaught error spawn a blocking Electron modal behind the fullscreen overlay.
 function handleSafeMainError(kind, err) {
@@ -74,16 +77,7 @@ let heartbeatInterval = null;
 let isHibernated = false;
 let lastGreetAt = 0;
 let pendingBootWelcome = null;
-let dragProc = null;
-let dragReleaseTimer = null;
 let syncDisplayTimer = null;
-let fullscreenDisplays = new Set();
-let fullscreenAllDisplays = false;
-let isFullscreenHidden = false;
-let webSaverActive = false;
-let webSaverPoll = null;
-let webSaverCooldownUntil = 0;
-let webSaverExprTimer = null;
 
 let lastInteractive = false;
 let lastStateJson = '';
@@ -355,7 +349,7 @@ function getPublicState() {
   const waitingAgent = state.agents.some((a) => a.status === 'waiting');
   const thinkingAgent = state.aiBusy || state.agents.some((a) => a.status === 'thinking');
   const asleep =
-    !webSaverActive &&
+    !isWebSaverActive() &&
     !state.pomo.active &&
     !state.dragActive &&
     !state.aiOpen &&
@@ -380,7 +374,7 @@ function getPublicState() {
     expression = 'venom';
   } else if (breakMode) {
     expression = 'happy';
-  } else if (webSaverActive) {
+  } else if (isWebSaverActive()) {
     expression = 'happy';
   } else if (state.vitals.memoryPressure >= 2) {
     expression = 'sweat';
@@ -482,217 +476,52 @@ function talk(text, expr = 'happy', ms = 3400) {
   setTemporaryExpression(expr, ms);
 }
 
-const pendingSnags = new Map();
-let pendingSnagSeq = 0;
+const {
+  isTargetDisplayFullscreen,
+  syncFullscreenVisibility,
+  updateFullscreenState,
+  isFullscreenHidden,
+  setFullscreenHidden,
+} = createFullscreen({
+  getWin: () => win,
+  state,
+  resolveTargetDisplay: () => resolveTargetDisplay(),
+  isShuttingDown: () => shuttingDown,
+  isHibernated: () => isHibernated,
+  stopWebSaver: (caught) => stopWebSaver(caught),
+  closeQwenBar: () => closeQwenBar(),
+  closePanels: () => closePanels(),
+  setInteractive: (v) => setInteractive(v),
+  applyOverlayFlags: () => applyOverlayFlags(),
+});
 
-function cleanupPendingSnag(id) {
-  const entry = pendingSnags.get(id);
-  if (!entry) return;
-  pendingSnags.delete(id);
-  clearTimeout(entry.timer);
-  entry.cleanupTemp();
-}
-
-function commitPendingSnag(id) {
-  const entry = pendingSnags.get(id);
-  if (!entry) return;
-  pendingSnags.delete(id);
-  clearTimeout(entry.timer);
-
-  if (Date.now() - lastDirectDropAt < 550) {
-    entry.cleanupTemp();
-    return;
-  }
-
-  const { paths, tempFile, text } = entry;
-  if (paths.length > 0) {
-    bus.emit('shelf:action', { action: 'add-files', payload: { paths, silent: true } });
-  } else if (tempFile && fs.existsSync(tempFile)) {
-    bus.emit('shelf:action', {
-      action: 'add-files',
-      payload: { paths: [tempFile], silent: true, cleanupSource: true },
-    });
-  } else if (text) {
-    bus.emit('shelf:action', { action: 'add-text', payload: { text, silent: true } });
-  }
-}
-
-function handleMidAirSnag(msg) {
-  if (!msg) return;
-  const cleanupTemp = () => {
-    if (msg.tempFile && fs.existsSync(msg.tempFile)) {
-      try { fs.unlinkSync(msg.tempFile); } catch {}
-    }
-  };
-
-  if (
-    shuttingDown ||
-    isHibernated ||
-    isFullscreenHidden ||
-    selfDragActive ||
-    Date.now() - lastSelfDragEndedAt < 900 ||
-    state.grabbed ||
-    state.aiOpen ||
-    state.suitsOpen ||
-    state.nightMode === 'bed' ||
-    state.nightMode === 'ask'
-  ) {
-    cleanupTemp();
-    return;
-  }
-
-  setTimeout(() => {
-    if (Date.now() - lastDirectDropAt < 550) {
-      cleanupTemp();
-      return;
-    }
-
-    const { display } = resolveTargetDisplay();
-    const b = display.bounds;
-    const x = Number(msg.x);
-    const y = Number(msg.y);
-    if (!Number.isFinite(x) || !Number.isFinite(y)) {
-      cleanupTemp();
-      return;
-    }
-    const insideDisplay = x >= b.x && x <= b.x + b.width && y >= b.y && y <= b.y + b.height;
-    if (!insideDisplay) {
-      cleanupTemp();
-      return;
-    }
-
-    const paths = Array.isArray(msg.paths)
-      ? msg.paths.filter((p) => typeof p === 'string' && fs.existsSync(p))
-      : [];
-    const tempFile =
-      typeof msg.tempFile === 'string' && msg.tempFile && fs.existsSync(msg.tempFile)
-        ? msg.tempFile
-        : '';
-    const text = typeof msg.text === 'string' ? msg.text.trim() : '';
-
-    if (!paths.length && !tempFile && !text) return;
-
-    let snagKind = msg.kind || 'file';
-    if (paths.length > 0) {
-      const ext = path.extname(paths[0]).toLowerCase();
-      snagKind = ['.png', '.jpg', '.jpeg', '.webp', '.heic', '.gif', '.tiff', '.bmp'].includes(ext)
-        ? 'image'
-        : 'file';
-    } else if (tempFile) {
-      snagKind = 'image';
-    } else {
-      snagKind = 'text';
-    }
-
-    const id = `snag-${++pendingSnagSeq}`;
-    const timer = setTimeout(() => cleanupPendingSnag(id), 1200);
-    pendingSnags.set(id, { paths, tempFile, text, cleanupTemp, timer });
-
-    // Only stash & animate if renderer confirms release was inside Spidey's local proximity zone
-    sendToRenderer('buddy:event', {
-      type: 'web-snag-query',
-      id,
-      x,
-      y,
-      kind: snagKind,
-    });
-  }, 95);
-}
-
-function setDragState(active, kind = 'file') {
-  clearTimeout(dragReleaseTimer);
-  if (active) {
-    if (selfDragActive || state.grabbed) return;
-    state.dragActive = true;
-    state.dragKind = kind || 'file';
-    sendToRenderer('buddy:drag', { active: true, kind: state.dragKind });
-    pushState();
-  } else {
-    endSelfDrag();
-    dragReleaseTimer = setTimeout(() => {
-      state.dragActive = false;
-      sendToRenderer('buddy:drag', { active: false, kind: state.dragKind });
-      if (!state.menu && !state.pomoOpen && !state.shelfOpen && !state.flowPrompt && !state.aiOpen) {
-        setInteractive(false);
-      }
-      pushState();
-    }, 180);
-  }
-}
-
-function isTargetDisplayFullscreen() {
-  if (fullscreenAllDisplays) return true;
-  const { display } = resolveTargetDisplay();
-  return fullscreenDisplays.has(display.id);
-}
-
-function syncFullscreenVisibility() {
-  if (shuttingDown || isHibernated || !win || win.isDestroyed()) return;
-  const shouldHide = isTargetDisplayFullscreen();
-  if (shouldHide && !isFullscreenHidden) {
-    stopWebSaver(false);
-    isFullscreenHidden = true;
-    if (state.aiOpen) closeQwenBar();
-    closePanels();
-    setInteractive(false);
-    win.hide();
-  } else if (!shouldHide && isFullscreenHidden) {
-    isFullscreenHidden = false;
-    applyOverlayFlags();
-    win.showInactive();
-  }
-}
-
-function updateFullscreenState(displays, allDisplays) {
-  fullscreenDisplays = new Set(Array.isArray(displays) ? displays.map(Number) : []);
-  fullscreenAllDisplays = Boolean(allDisplays);
-  syncFullscreenVisibility();
-}
-
-async function startDragWatcher() {
-  if (process.platform !== 'darwin' || config.shelf?.dragWatchEnabled === false) return;
-  const src = path.join(__dirname, 'helpers', 'drag-watch.swift');
-  const binPath = await ensureCompiledHelper(src, 'drag-watch', app.getPath('userData'));
-  if (!binPath || shuttingDown) return;
-
-  dragProc = spawn(binPath, [], { stdio: ['pipe', 'pipe', 'pipe'] });
-  let buffer = '';
-
-  dragProc.stdout.on('data', (chunk) => {
-    buffer += chunk.toString();
-    const lines = buffer.split('\n');
-    buffer = lines.pop() || '';
-    for (const line of lines) {
-      if (!line.trim()) continue;
-      try {
-        const msg = JSON.parse(line);
-        if (msg.type === 'fullscreen') {
-          updateFullscreenState(msg.displays, msg.allDisplays);
-        } else if (msg.type === 'drag-snag') {
-          handleMidAirSnag(msg);
-        } else {
-          setDragState(Boolean(msg.dragging), msg.kind || 'file');
-        }
-      } catch {}
-    }
-  });
-
-  dragProc.stderr.on('data', (d) => {
-    console.error('[drag-watch]', d.toString().trim());
-  });
-
-  dragProc.on('exit', () => {
-    dragProc = null;
-  });
-}
-
-function stopDragWatcher() {
-  if (!dragProc) return;
-  try {
-    dragProc.kill();
-  } catch {}
-  dragProc = null;
-}
+const {
+  cleanupPendingSnag,
+  commitPendingSnag,
+  handleMidAirSnag,
+  setDragState,
+  startDragWatcher,
+  stopDragWatcher,
+  clearDragTimers,
+} = createDragSnag({
+  app,
+  config,
+  state,
+  rootDir: __dirname,
+  ensureCompiledHelper,
+  getBus: () => bus,
+  resolveTargetDisplay: () => resolveTargetDisplay(),
+  sendToRenderer: (...args) => sendToRenderer(...args),
+  pushState: (force) => pushState(force),
+  setInteractive: (v) => setInteractive(v),
+  endSelfDrag: () => endSelfDrag(),
+  updateFullscreenState: (d, all) => updateFullscreenState(d, all),
+  isSuppressed: () => shuttingDown || isHibernated || isFullscreenHidden(),
+  isShuttingDown: () => shuttingDown,
+  isSelfDragActive: () => selfDragActive,
+  getLastSelfDragEndedAt: () => lastSelfDragEndedAt,
+  getLastDirectDropAt: () => lastDirectDropAt,
+});
 
 function handleAccessoryEvent(payload) {
   const val = payload.value;
@@ -732,13 +561,12 @@ function clearTimers() {
   heartbeatInterval = null;
   clearTimeout(sayTimer);
   clearTimeout(exprTimer);
-  clearTimeout(dragReleaseTimer);
+  clearDragTimers();
   clearTimeout(syncDisplayTimer);
   statusInterval = null;
   cursorInterval = null;
   sayTimer = null;
   exprTimer = null;
-  dragReleaseTimer = null;
   syncDisplayTimer = null;
 }
 
@@ -850,8 +678,8 @@ const {
   setInteractive: (v) => setInteractive(v),
   sendToRenderer: (...args) => sendToRenderer(...args),
   pushState: (force) => pushState(force),
-  isSuppressed: () => shuttingDown || isHibernated || isFullscreenHidden,
-  isWebSaverActive: () => webSaverActive,
+  isSuppressed: () => shuttingDown || isHibernated || isFullscreenHidden(),
+  isWebSaverActive: () => isWebSaverActive(),
   stopWebSaver: (caught) => stopWebSaver(caught),
 });
 
@@ -1375,7 +1203,7 @@ function setupBusHandlers() {
 function startCursorLoop() {
   clearInterval(cursorInterval);
   cursorInterval = setInterval(() => {
-    if (!win || win.isDestroyed() || isFullscreenHidden) return;
+    if (!win || win.isDestroyed() || isFullscreenHidden()) return;
     if (
       !state.pomo.active &&
       !state.dragActive &&
@@ -1394,91 +1222,25 @@ function startCursorLoop() {
   }, 33);
 }
 
-const INNOCENT_WHISTLE_LINES = [
-  '♪ *whistles innocently* ♪',
-  'Web? What web?! ♪',
-  'Wasn’t me… just checking the ceiling!',
-  '♪ Nothing to see here… ♪',
-  'Just dusting for bugs… ♪',
-];
-
-function canAutoStartWebSaver() {
-  if (webSaverActive || shuttingDown || isHibernated || isFullscreenHidden) return false;
-  if (Date.now() < webSaverCooldownUntil) return false;
-  if (state.pomo.active || state.aiOpen || state.suitsOpen || state.grabbed || state.dragActive) return false;
-  if (state.agents.some((a) => a.status === 'waiting')) return false;
-  const threshold = Number(config.timers?.webSaverAfterSeconds ?? 300);
-  if (!Number.isFinite(threshold) || threshold <= 0) return false;
-  return powerMonitor.getSystemIdleTime() >= threshold;
-}
-
-function startWebSaver(manual = false) {
-  if (webSaverActive || shuttingDown || isHibernated || isFullscreenHidden) return;
-  webSaverActive = true;
-  clearTimeout(webSaverExprTimer);
-  if (process.platform === "darwin" && win && !win.isDestroyed()) { try { win.setVibrancy("popover", { animationDuration: 550 }); } catch {} }
-  closePanels();
-  setInteractive(false);
-  sendToRenderer('buddy:event', { type: 'web-saver', phase: 'start' });
-  pushState(true);
-
-  const armAt = Date.now() + (manual ? 1500 : 300);
-  let armed = false;
-  let startCursor = screen.getCursorScreenPoint();
-  let peakIdle = manual ? 0 : powerMonitor.getSystemIdleTime();
-
-  clearInterval(webSaverPoll);
-  webSaverPoll = setInterval(() => {
-    if (!webSaverActive || shuttingDown || isHibernated || isFullscreenHidden) {
-      clearInterval(webSaverPoll);
-      webSaverPoll = null;
-      return;
-    }
-    const now = Date.now();
-    if (!armed) {
-      if (now < armAt) return;
-      armed = true;
-      startCursor = screen.getCursorScreenPoint();
-      peakIdle = powerMonitor.getSystemIdleTime();
-      return;
-    }
-    const pt = screen.getCursorScreenPoint();
-    const moved = Math.hypot(pt.x - startCursor.x, pt.y - startCursor.y) > 8;
-    const curIdle = powerMonitor.getSystemIdleTime();
-    if (curIdle > peakIdle) peakIdle = curIdle;
-    const inputReset = manual
-      ? peakIdle >= 1 && curIdle < peakIdle
-      : curIdle < 2 || curIdle < peakIdle;
-
-    if (moved || inputReset) {
-      stopWebSaver(true);
-    }
-  }, 90);
-}
-
-function stopWebSaver(caught = true) {
-  if (!webSaverActive) return;
-  webSaverActive = false;
-  clearInterval(webSaverPoll);
-  if (process.platform === "darwin" && win && !win.isDestroyed()) { try { win.setVibrancy(null, { animationDuration: 260 }); win.setBackgroundColor("#00000000"); } catch {} }
-  webSaverPoll = null;
-  clearTimeout(webSaverExprTimer);
-  webSaverCooldownUntil = Date.now() + 15000;
-
-  if (caught) {
-    const line = INNOCENT_WHISTLE_LINES[Math.floor(Math.random() * INNOCENT_WHISTLE_LINES.length)];
-    setTemporaryExpression('shock', 1350);
-    webSaverExprTimer = setTimeout(() => {
-      if (!shuttingDown && !webSaverActive) {
-        setTemporaryExpression('sweat', 4750);
-      }
-    }, 1250);
-    sendToRenderer('buddy:event', { type: 'web-saver', phase: 'caught', line });
-  } else {
-    sendToRenderer('buddy:event', { type: 'web-saver', phase: 'abort' });
-  }
-  pushState(true);
-}
+const {
+  isWebSaverActive,
+  canAutoStartWebSaver,
+  startWebSaver,
+  stopWebSaver,
+} = createWebSaver({
+  getWin: () => win,
+  state,
+  config,
+  screen,
+  powerMonitor,
+  isSuppressed: () => shuttingDown || isHibernated || isFullscreenHidden(),
+  isShuttingDown: () => shuttingDown,
+  closePanels: () => closePanels(),
+  setInteractive: (v) => setInteractive(v),
+  sendToRenderer: (...args) => sendToRenderer(...args),
+  pushState: (force) => pushState(force),
+  setTemporaryExpression: (...args) => setTemporaryExpression(...args),
+});
 
 function startStatusLoop() {
   statusInterval = setInterval(() => {
@@ -1515,7 +1277,7 @@ function hibernateForSleep(reason = 'sleep') {
   if (isHibernated) return;
   stopWebSaver(false);
   isHibernated = true;
-  isFullscreenHidden = false;
+  setFullscreenHidden(false);
   closePanels();
   clearInterval(cursorInterval);
   clearInterval(statusInterval);
@@ -1544,10 +1306,10 @@ async function wakeFromSleep(reason = 'wake') {
   await syncDisplay();
   if (win && !win.isDestroyed()) {
     if (isTargetDisplayFullscreen()) {
-      isFullscreenHidden = true;
+      setFullscreenHidden(true);
       win.hide();
     } else {
-      isFullscreenHidden = false;
+      setFullscreenHidden(false);
       win.showInactive();
     }
   }
