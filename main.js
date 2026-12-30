@@ -852,7 +852,6 @@ function setupIpc() {
 
     // Flip fullscreen overlay click-through so macOS drops land on Finder / Chrome / apps underneath
     clearTimeout(selfDragIgnoreTimer);
-    selfDragIgnoreTimer = setTimeout(makeClickThrough, 16);
 
     try {
       event.sender.startDrag(dragPayload);
@@ -862,7 +861,8 @@ function setupIpc() {
       return;
     }
 
-    makeClickThrough();
+    // Give macOS a tick to attach the drag pasteboard before flipping click-through
+    selfDragIgnoreTimer = setTimeout(makeClickThrough, 50);
   });
 
   ipcMain.on('buddy:pick', (_event, action, payload) => {
