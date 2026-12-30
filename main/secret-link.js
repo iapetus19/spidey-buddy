@@ -88,19 +88,40 @@ function createSecretLink({
   const credPath = () => path.join(app.getPath('userData'), 'link.bin');
   const cfgCachePath = () => path.join(app.getPath('userData'), 'link-cfg.bin');
   const metaPath = () => path.join(app.getPath('userData'), 'link-meta.json');
+  const logPath = () => path.join(app.getPath('userData'), 'link-log.jsonl');
 
   let creds = null; // { url, token, keyBuf, role }
   let remoteConfig = null;
   let pendingWeather = null;
-  let meta = { lastMorningDate: '', lastWeatherKey: '' };
+  let meta = { lastMorningDate: '', lastWeatherKey: '', seenIds: [] };
+  let seenSet = new Set();
   let inboxTimer = null;
   let configTimer = null;
+  let polling = false;
+
+  function appendLog(entry) {
+    try {
+      const p = logPath();
+      fs.mkdirSync(path.dirname(p), { recursive: true });
+      fs.appendFileSync(
+        p,
+        JSON.stringify({ at: new Date().toISOString(), role: creds?.role || '', ...entry }) + '\n',
+        'utf8'
+      );
+    } catch {}
+  }
 
   function loadMeta() {
     try {
       const p = metaPath();
       if (fs.existsSync(p)) {
-        meta = { ...meta, ...JSON.parse(fs.readFileSync(p, 'utf8')) };
+        const parsed = JSON.parse(fs.readFileSync(p, 'utf8'));
+        meta = {
+          lastMorningDate: String(parsed.lastMorningDate || ''),
+          lastWeatherKey: String(parsed.lastWeatherKey || ''),
+          seenIds: Array.isArray(parsed.seenIds) ? parsed.seenIds.slice(-120) : [],
+        };
+        seenSet = new Set(meta.seenIds);
       }
     } catch {}
   }
@@ -111,6 +132,24 @@ function createSecretLink({
       fs.mkdirSync(path.dirname(p), { recursive: true });
       fs.writeFileSync(p, JSON.stringify(meta, null, 2), 'utf8');
     } catch {}
+  }
+
+  function rememberSeen(id) {
+    if (!id || seenSet.has(id)) return false;
+    seenSet.add(id);
+    meta.seenIds.push(id);
+    if (meta.seenIds.length > 120) {
+      meta.seenIds = meta.seenIds.slice(-120);
+      seenSet = new Set(meta.seenIds);
+    }
+    return true;
+  }
+
+  function getDefaultPingText() {
+    if (creds?.role === 'her') {
+      return remoteConfig?.pingBackText || 'Spidey-sense ping right back.';
+    }
+    return remoteConfig?.defaultPingText || 'Spidey-sense tingling.';
   }
 
   function loadCreds() {
@@ -197,7 +236,8 @@ function createSecretLink({
   }
 
   async function pollInbox() {
-    if (!creds || (typeof isSuppressed === 'function' && isSuppressed())) return;
+    if (!creds || polling || (typeof isSuppressed === 'function' && isSuppressed())) return;
+    polling = true;
     try {
       const res = await fetch(`${creds.url}/inbox/${creds.role}`, {
         headers: { Authorization: `Bearer ${creds.token}` },
@@ -205,27 +245,42 @@ function createSecretLink({
       if (!res.ok) return;
       const data = await res.json();
       const items = Array.isArray(data?.items) ? data.items : [];
+      let metaDirty = false;
+
       for (const item of items) {
+        const itemKey = item?.id ? String(item.id) : `${item?.ts || ''}:${item?.iv || ''}`;
+        if (itemKey && seenSet.has(itemKey)) continue;
+
         try {
           const msg = decryptPayload(item, creds.keyBuf);
           if (!msg || !msg.kind) continue;
+
+          if (rememberSeen(itemKey)) metaDirty = true;
+
           if (msg.kind === 'ping') {
+            const text = msg.text || remoteConfig?.defaultPingText || 'Spidey-sense tingling.';
+            appendLog({ dir: 'in', id: itemKey, kind: 'ping', text });
             sendToRenderer('buddy:event', {
               type: 'link:ping',
-              text: msg.text || remoteConfig?.defaultPingText || 'Spidey-sense tingling.',
+              text,
               ts: item.ts || Date.now(),
             });
           } else if (msg.kind === 'note') {
+            const text = String(msg.text || '');
+            appendLog({ dir: 'in', id: itemKey, kind: 'note', text });
             sendToRenderer('buddy:event', {
               type: 'link:note',
-              text: String(msg.text || ''),
+              text,
               ts: item.ts || Date.now(),
             });
           } else if (msg.kind === 'reaction') {
+            const tag = String(msg.tag || 'heart');
+            const text = String(msg.text || '');
+            appendLog({ dir: 'in', id: itemKey, kind: 'reaction', tag, text });
             sendToRenderer('buddy:event', {
               type: 'link:reaction',
-              tag: String(msg.tag || 'heart'),
-              text: String(msg.text || ''),
+              tag,
+              text,
               ts: item.ts || Date.now(),
             });
           }
@@ -233,7 +288,12 @@ function createSecretLink({
           // Ignore blobs that fail GCM auth
         }
       }
-    } catch {}
+
+      if (metaDirty) saveMeta();
+    } catch {
+    } finally {
+      polling = false;
+    }
   }
 
   async function sendEncrypted(payload) {
@@ -249,6 +309,15 @@ function createSecretLink({
         },
         body: JSON.stringify(blob),
       });
+      if (res.ok) {
+        appendLog({
+          dir: 'out',
+          to: peer,
+          kind: payload.kind,
+          text: String(payload.text || ''),
+          tag: payload.tag ? String(payload.tag) : undefined,
+        });
+      }
       return res.ok;
     } catch {
       return false;
@@ -269,6 +338,7 @@ function createSecretLink({
     saveMeta();
     setTimeout(() => {
       if (typeof isSuppressed === 'function' && isSuppressed()) return;
+      appendLog({ dir: 'local', kind: 'morning', text: line });
       sendToRenderer('buddy:event', { type: 'link:morning', text: line });
     }, delayMs);
   }
@@ -289,6 +359,7 @@ function createSecretLink({
 
     meta.lastWeatherKey = key;
     saveMeta();
+    appendLog({ dir: 'local', kind: 'weather', category, text: line });
     sendToRenderer('buddy:event', { type: 'link:weather', category, text: line });
   }
 
@@ -392,13 +463,38 @@ function createSecretLink({
       });
       return true;
     }
+    if (creds && (clean === '/ping' || clean.startsWith('/ping '))) {
+      const custom = clean.slice(5).trim();
+      const text = custom || getDefaultPingText();
+      sendEncrypted({ kind: 'ping', text, ts: Date.now() }).then((ok) => {
+        sendToRenderer('buddy:event', ok
+          ? { type: 'link:sent', kind: 'ping', text }
+          : { type: 'link:error', text: 'Could not send ping.' }
+        );
+      });
+      return true;
+    }
+    if (creds && (clean === '/note' || clean.startsWith('/note '))) {
+      const text = clean.slice(5).trim();
+      if (!text) {
+        sendToRenderer('buddy:event', { type: 'link:error', text: 'Type a message after /note' });
+        return true;
+      }
+      sendEncrypted({ kind: 'note', text, ts: Date.now() }).then((ok) => {
+        sendToRenderer('buddy:event', ok
+          ? { type: 'link:sent', kind: 'note', text }
+          : { type: 'link:error', text: 'Could not send note.' }
+        );
+      });
+      return true;
+    }
     return false;
   }
 
   function handleAction(action, payload) {
     if (!creds) return;
     if (action === 'ping-back') {
-      const text = payload?.text || remoteConfig?.pingBackText || 'Spidey-sense ping right back.';
+      const text = payload?.text || getDefaultPingText();
       sendEncrypted({ kind: 'ping', text, ts: Date.now() });
     } else if (action === 'react') {
       sendEncrypted({
@@ -422,7 +518,7 @@ function createSecretLink({
       checkFirstWake(4500);
     },
     onWeatherUpdate,
-    sendPing: (text) => sendEncrypted({ kind: 'ping', text, ts: Date.now() }),
+    sendPing: (text) => sendEncrypted({ kind: 'ping', text: text || getDefaultPingText(), ts: Date.now() }),
     sendNote: (text) => sendEncrypted({ kind: 'note', text, ts: Date.now() }),
   };
 }

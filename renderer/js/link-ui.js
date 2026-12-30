@@ -146,13 +146,13 @@
       }
 
       .link-btn-primary {
-        background: rgba(244, 63, 142, 0.18);
+        background: color-mix(in srgb, var(--link-accent) 18%, transparent);
         border: 1px solid var(--link-border);
         color: var(--link-accent-soft);
       }
 
       .link-btn-primary:hover {
-        background: rgba(244, 63, 142, 0.32);
+        background: color-mix(in srgb, var(--link-accent) 32%, transparent);
         border-color: var(--link-accent);
         color: #ffffff;
       }
@@ -448,6 +448,17 @@
         icon: 'spark',
         text: 'Private link cleared from this Mac.',
         autoHideMs: 3600,
+      });
+      return;
+    }
+
+    if (payload.type === 'link:sent') {
+      clearSearchBar();
+      showCard({
+        badge: payload.kind === 'note' ? 'Note Sent' : 'Ping Sent',
+        icon: payload.kind === 'note' ? 'note' : 'sense',
+        text: payload.text || 'Sent.',
+        autoHideMs: 2600,
       });
       return;
     }
