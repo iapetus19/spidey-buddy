@@ -123,10 +123,12 @@ module.exports = {
     };
 
     const resolveCoords = async () => {
-      if (Number.isFinite(Number(cfg.lat)) && Number.isFinite(Number(cfg.lon))) {
+      const cfgLat = cfg.lat !== null && cfg.lat !== undefined && cfg.lat !== '' ? Number(cfg.lat) : NaN;
+      const cfgLon = cfg.lon !== null && cfg.lon !== undefined && cfg.lon !== '' ? Number(cfg.lon) : NaN;
+      if (Number.isFinite(cfgLat) && Number.isFinite(cfgLon)) {
         this._coords = {
-          lat: Number(cfg.lat),
-          lon: Number(cfg.lon),
+          lat: cfgLat,
+          lon: cfgLon,
           city: String(cfg.city || '').trim(),
         };
         return this._coords;

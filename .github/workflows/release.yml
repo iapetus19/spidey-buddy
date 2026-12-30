@@ -38,7 +38,12 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
-        run: npx electron-builder --mac dmg zip --arm64 --x64 --publish always
+        run: |
+          npx electron-builder --mac dmg zip --arm64 --x64 --publish never
+          gh release create "${GITHUB_REF_NAME}" dist/Spidey-Buddy-*.dmg dist/Spidey-Buddy-*.zip \
+            --repo "${{ github.repository }}" \
+            --title "${GITHUB_REF_NAME}" \
+            --generate-notes
 
       - name: Build test artifacts (manual dispatch)
         if: github.event_name == 'workflow_dispatch'
@@ -58,7 +63,7 @@ jobs:
   update-homebrew:
     needs: build-mac
     if: startsWith(github.ref, 'refs/tags/v')
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout Homebrew tap
         uses: actions/checkout@v4
@@ -80,8 +85,8 @@ jobs:
             --pattern "Spidey-Buddy-${VERSION}-x64.dmg" \
             --dir /tmp/cask-verify
 
-          ARM_SHA=$(shasum -a 256 "/tmp/cask-verify/Spidey-Buddy-${VERSION}-arm64.dmg" | awk '{print $1}')
-          X64_SHA=$(shasum -a 256 "/tmp/cask-verify/Spidey-Buddy-${VERSION}-x64.dmg" | awk '{print $1}')
+          ARM_SHA=$(sha256sum "/tmp/cask-verify/Spidey-Buddy-${VERSION}-arm64.dmg" | awk '{print $1}')
+          X64_SHA=$(sha256sum "/tmp/cask-verify/Spidey-Buddy-${VERSION}-x64.dmg" | awk '{print $1}')
 
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
           echo "ARM_SHA=$ARM_SHA" >> "$GITHUB_ENV"
