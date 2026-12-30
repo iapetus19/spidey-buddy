@@ -177,7 +177,6 @@ const state = {
     gearEnabled: true,
   },
   shelfOpen: false,
-  clipboardOpen: false,
   githubOpen: false,
   flowPrompt: false,
   aiOpen: false,
@@ -602,7 +601,6 @@ function getPublicState() {
     weather: state.weather,
     spotify: state.spotify,
     shelfOpen: state.shelfOpen,
-    clipboardOpen: state.clipboardOpen,
     githubOpen: state.githubOpen,
     github: state.github,
     ecoMode: Boolean(state.vitals?.ecoMode && config.motion?.ecoPausePatrolOnBattery !== false),
@@ -794,7 +792,7 @@ function setDragState(active, kind = 'file') {
     dragReleaseTimer = setTimeout(() => {
       state.dragActive = false;
       sendToRenderer('buddy:drag', { active: false, kind: state.dragKind });
-      if (!state.menu && !state.pomoOpen && !state.shelfOpen && !state.clipboardOpen && !state.flowPrompt && !state.aiOpen) {
+      if (!state.menu && !state.pomoOpen && !state.shelfOpen && !state.flowPrompt && !state.aiOpen) {
         setInteractive(false);
       }
       pushState();
@@ -1156,7 +1154,6 @@ function closePanels() {
   state.spotifyOpen = false;
   state.suitsOpen = false;
   state.shelfOpen = false;
-  state.clipboardOpen = false;
   state.githubOpen = false;
   if (state.nightMode === 'ask') state.nightMode = 'none';
 }
@@ -1185,7 +1182,6 @@ function setupIpc() {
     const metrics = await buildMetrics();
     sendToRenderer('buddy:metrics', metrics);
     pushState(true);
-    bus.emit('clipboard:sync');
     if (pendingBootWelcome) {
       const greeting = pendingBootWelcome;
       pendingBootWelcome = null;
@@ -1207,8 +1203,6 @@ function setupIpc() {
     }
     bus.emit('shelf:action', { action, payload });
   });
-
-  ipcMain.on('buddy:clipboard-action', () => {});
 
   ipcMain.on('buddy:preset-action', (_event, name) => {
     closePanels();
@@ -1325,7 +1319,7 @@ function setupIpc() {
         closeQwenBar();
         return;
       }
-      const opening = !(state.menu || state.pomoOpen || state.spotifyOpen || state.suitsOpen || state.shelfOpen || state.clipboardOpen || state.githubOpen);
+      const opening = !(state.menu || state.pomoOpen || state.spotifyOpen || state.suitsOpen || state.shelfOpen || state.githubOpen);
       closePanels();
       state.menu = opening;
       if (!opening) setInteractive(false);
@@ -1449,14 +1443,6 @@ function setupIpc() {
       state.githubOpen = opening;
       if (!opening) setInteractive(false);
       return pushState(true);
-    }
-
-    if (action === 'clipboard') {
-      const opening = !state.clipboardOpen;
-      closePanels();
-      state.clipboardOpen = opening;
-      if (!opening) setInteractive(false);
-      return pushState();
     }
 
     if (action === 'reset-mode') {
@@ -1629,8 +1615,6 @@ function setupBusHandlers() {
       hopDisplay(payload.value === 'primary' ? 'primary' : 'next').catch(() => {});
     } else if (payload.type === 'drag') {
       setDragState(Boolean(payload.active), payload.kind || 'file');
-    } else if (payload.type === 'clipboard' && typeof payload.action === 'string') {
-      bus.emit('clipboard:action', { action: payload.action });
     } else if (payload.type === 'suit') {
       if (payload.action === 'open') {
         closePanels();

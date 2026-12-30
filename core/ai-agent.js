@@ -100,20 +100,6 @@ const TOOL_SCHEMAS = [
   {
     type: 'function',
     function: {
-      name: 'clipboard_transform',
-      description: 'Transform the current clipboard text (requires user confirmation).',
-      parameters: {
-        type: 'object',
-        properties: {
-          action: { type: 'string', enum: ['json', 'clean-url', 'curl-to-fetch', 'jwt', 'base64-decode', 'base64-encode', 'timestamp'] },
-        },
-        required: ['action'],
-      },
-    },
-  },
-  {
-    type: 'function',
-    function: {
       name: 'launch_workspace_preset',
       description: 'Launch a 1-click workspace preset (dev = VS Code + Terminal + Spotify + 45+15 Venom Pomodoro; chill = Spotify + Patrol). Requires user confirmation.',
       parameters: {
@@ -357,13 +343,6 @@ class AIAgent {
       }
       this.bus.emit('spotify:action', { action: args.action });
       return { ok: true, message: `Spotify: ${args.action}.` };
-    }
-    if (name === 'clipboard_transform') {
-      if (!['json', 'clean-url', 'curl-to-fetch', 'jwt', 'base64-decode', 'base64-encode', 'timestamp'].includes(args.action)) {
-        return { ok: false, message: 'Unsupported clipboard action.' };
-      }
-      this.bus.emit('clipboard:action', { action: args.action });
-      return { ok: true, message: `Triggered clipboard: ${args.action}.` };
     }
 
     if (name === 'launch_workspace_preset') {

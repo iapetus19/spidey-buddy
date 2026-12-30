@@ -27,10 +27,6 @@ module.exports = {
     webpQuality: 82,
     dragWatchEnabled: true,
   },
-  clipboard: {
-    maxHistory: 10,
-    pollIntervalMs: 1500,
-  },
   spotify: {
     activeIntervalMs: 2000,
     idleIntervalMs: 5000,
@@ -112,7 +108,6 @@ module.exports = {
     spotify: { enabled: true, priority: 54 },
     terminal: { enabled: true, priority: 52 },
     agents: { enabled: true, priority: 50 },
-    clipboard: { enabled: false, priority: 48 },
     vitals: { enabled: true, priority: 40 },
     wellness: { enabled: true, priority: 35 },
     weather: { enabled: true, priority: 32 },

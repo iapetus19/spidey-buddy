@@ -1,6 +1,4 @@
 (() => {
-  const clipHistoryList = document.getElementById('clip-history-list');
-  const clipHistoryClear = document.getElementById('clip-history-clear');
   const githubPanel = document.getElementById('github-panel');
   const githubPrList = document.getElementById('github-pr-list');
   const githubRunList = document.getElementById('github-run-list');
@@ -15,58 +13,6 @@
   chillPresetBtn?.addEventListener('click', (e) => {
     e.stopPropagation();
     window.buddy.presetAction('chill');
-  });
-
-  clipHistoryClear?.addEventListener('click', (e) => {
-    e.stopPropagation();
-    window.buddy.clipboardAction('history-clear');
-  });
-
-  window.buddy.onClipboardHistory((items) => {
-    if (!clipHistoryList) return;
-    const list = Array.isArray(items) ? items : [];
-    clipHistoryList.innerHTML = '';
-    if (clipHistoryClear) {
-      clipHistoryClear.style.display = list.length > 0 ? 'inline-block' : 'none';
-    }
-    if (list.length === 0) {
-      const empty = document.createElement('div');
-      empty.className = 'clip-empty';
-      empty.textContent = 'Copy text to build history';
-      clipHistoryList.append(empty);
-      return;
-    }
-
-    for (const item of list) {
-      const row = document.createElement('div');
-      row.className = 'clip-hist-row';
-      row.title = 'Click to copy back to clipboard';
-
-      const tag = document.createElement('span');
-      tag.className = 'clip-kind';
-      tag.textContent = item.kind || 'TXT';
-
-      const txt = document.createElement('span');
-      txt.className = 'clip-preview';
-      txt.textContent = item.preview || '';
-
-      const del = document.createElement('button');
-      del.className = 'clip-del';
-      del.textContent = '×';
-      del.title = 'Remove';
-      del.addEventListener('click', (e) => {
-        e.stopPropagation();
-        window.buddy.clipboardAction('history-remove', { id: item.id });
-      });
-
-      row.addEventListener('click', (e) => {
-        e.stopPropagation();
-        window.buddy.clipboardAction('history-copy', { id: item.id });
-      });
-
-      row.append(tag, txt, del);
-      clipHistoryList.append(row);
-    }
   });
 
   window.buddy.onState((s) => {

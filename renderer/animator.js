@@ -38,7 +38,6 @@
   const shelfPasteEl = document.getElementById('shelf-paste');
   const shelfClearEl = document.getElementById('shelf-clear');
   const shelfBadgeEl = document.getElementById('shelf-badge');
-  const clipboardPanelEl = document.getElementById('clipboard-panel');
   const petEl = document.getElementById('pet');
 
   const spidey = new window.SpideyCharacter(petEl);
@@ -110,7 +109,6 @@
     menu: false,
     pomoOpen: false,
     shelfOpen: false,
-    clipboardOpen: false,
     flowPrompt: false,
     aiOpen: false,
     grabbed: false,
@@ -166,7 +164,6 @@
         state.spotifyOpen ||
         state.githubOpen ||
         state.shelfOpen ||
-        state.clipboardOpen ||
         state.flowPrompt ||
         state.aiOpen
     );
@@ -1086,7 +1083,6 @@
 
     sayEl.textContent = next.say || '';
     shelfPanelEl.style.display = next.shelfOpen ? 'block' : 'none';
-    clipboardPanelEl.style.display = next.clipboardOpen ? 'block' : 'none';
     renderPomoPanel();
 
     flowPromptEl.style.display = next.flowPrompt ? 'block' : 'none';
@@ -1449,12 +1445,6 @@
 
   document.addEventListener('click', (e) => {
     if (suppressNextClick) return;
-    const clipEl = e.target instanceof Element ? e.target.closest('[data-clip]') : null;
-    if (clipEl) {
-      window.buddy.clipboardAction(clipEl.dataset.clip);
-      return;
-    }
-
     const actionEl = e.target instanceof Element ? e.target.closest('[data-c]') : null;
     if (!actionEl) return;
     if (metrics.requireOptionToClick && !anyPanelOpen() && !e.altKey) return;
