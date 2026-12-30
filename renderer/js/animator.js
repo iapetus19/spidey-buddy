@@ -162,10 +162,12 @@
       state.menu ||
         state.pomoOpen ||
         state.spotifyOpen ||
+        state.suitsOpen ||
         state.githubOpen ||
         state.shelfOpen ||
         state.flowPrompt ||
-        state.aiOpen
+        state.aiOpen ||
+        state.nightMode === 'ask'
     );
   }
 

@@ -145,6 +145,7 @@ function createSuitsNight({
 
   return {
     VALID_SUITS,
+    getNightDateKey,
     loadSuitPrefs,
     saveSuitPrefs,
     triggerNightCheckin,

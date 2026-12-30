@@ -664,6 +664,7 @@ function createWindow(metrics) {
 
 const {
   VALID_SUITS,
+  getNightDateKey,
   loadSuitPrefs,
   saveSuitPrefs,
   triggerNightCheckin,
@@ -1257,6 +1258,7 @@ function startStatusLoop() {
 }
 
 function triggerWelcomeRappel(greeting, force = false) {
+  if (!force && (isHibernated || isFullscreenHidden())) return;
   const now = Date.now();
   if (!force && now - lastGreetAt < 8000) return;
   lastGreetAt = now;
@@ -1273,8 +1275,8 @@ function triggerWelcomeRappel(greeting, force = false) {
 }
 
 function hibernateForSleep(reason = 'sleep') {
-  sessionStore?.markSleep(reason);
   if (isHibernated) return;
+  sessionStore?.markSleep(reason);
   stopWebSaver(false);
   isHibernated = true;
   setFullscreenHidden(false);
@@ -1315,8 +1317,8 @@ async function wakeFromSleep(reason = 'wake') {
   }
   sessionStore?.markActive();
 
-  // Trigger dramatic mid-screen rappel on actual lid-open resume or away >= 1 minute.
-  if (reason === 'resume' || (greeting && greeting.awayMs >= 60000)) {
+  // Trigger mid-screen rappel only on real wake from hibernation when not hidden in fullscreen.
+  if (wasHibernated && !isFullscreenHidden() && (reason === 'resume' || (greeting && greeting.awayMs >= 60000))) {
     setTimeout(() => triggerWelcomeRappel(greeting), 450);
   }
   console.log(`[Power] Woke up (${reason})`);
