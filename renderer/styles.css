@@ -2133,3 +2133,765 @@ body.is-music-playing #buddy-anchor:not(.is-allfours):not(.is-grabbed) #spidey-h
 #whistle-notes span:nth-child(3) {
   color: #8ec07c;
 }
+
+
+/* ---- Phase 1: 20-Suit Wardrobe & Center-Hub Modal ---- */
+/* Radial center hub: Spidey mask icon + SUITS label (switches to hint text on wedge hover) */
+#radial-suit-icon {
+  transition: opacity 120ms ease, transform 160ms ease;
+  transform-origin: 112px 106.5px;
+}
+
+#radial-menu.has-hint #radial-suit-icon {
+  opacity: 0;
+}
+
+#radial-hint {
+  font-size: 7.4px;
+  letter-spacing: 0.08em;
+  fill: #fabd2f;
+}
+
+#radial-menu.has-hint #radial-hint {
+  font-size: 8.6px;
+  letter-spacing: 0.01em;
+  fill: #fbf1c7;
+  transform: translateY(-9px);
+}
+
+#radial-hub:hover #radial-suit-icon path:first-child {
+  fill: rgba(254, 128, 25, 0.45);
+  stroke: #fbf1c7;
+}
+
+/* Data-driven suit palette tokens on #pet (Venom Pomodoro still overrides when data-expr="venom") */
+body:not([data-expr='venom']) #pet .suit-red {
+  fill: var(--suit-primary, #e23636);
+}
+body:not([data-expr='venom']) #pet .suit-blue {
+  fill: var(--suit-secondary, #1e5aa8);
+}
+body:not([data-expr='venom']) #pet .suit-red-dark {
+  fill: var(--suit-primary-dark, #be2828);
+}
+body:not([data-expr='venom']) #pet .suit-blue-dark {
+  fill: var(--suit-secondary-dark, #174684);
+}
+body:not([data-expr='venom']) #pet .suit-blue-stroke {
+  stroke: var(--suit-secondary, #1e5aa8);
+}
+body:not([data-expr='venom']) #pet .suit-web {
+  stroke: var(--suit-web, #301014);
+  opacity: var(--suit-web-opacity, 0.45);
+}
+body:not([data-expr='venom']) #pet .suit-emblem {
+  fill: var(--suit-emblem, #181822);
+  stroke: var(--suit-emblem, #181822);
+}
+body:not([data-expr='venom']) #pet .suit-shine {
+  fill: var(--suit-shine, #ff8a8a);
+}
+
+/* Suit-tinted lenses on standard expressions */
+body:not([data-expr='venom']) #pet #spidey-lenses .expr[data-expr='neutral'] path,
+body:not([data-expr='venom']) #pet #spidey-lenses .expr[data-expr='happy'] path,
+body:not([data-expr='venom']) #pet #spidey-lenses .expr[data-expr='focused'] path,
+body:not([data-expr='venom']) #pet #spidey-lenses .expr[data-expr='sleepy'] path:not(:last-child),
+body:not([data-expr='venom']) #pet #spidey-lenses .expr[data-expr='sweat'] path,
+body:not([data-expr='venom']) #pet #spidey-lenses .expr[data-expr='celebrate'] path,
+body:not([data-expr='venom']) #pet #spidey-lenses .expr[data-expr='music'] path,
+body:not([data-expr='venom']) #pet #spidey-lenses .expr[data-expr='shock'] ellipse:nth-child(-n+2) {
+  fill: var(--suit-lens-fill, #ffffff);
+  stroke: var(--suit-lens-stroke, #15151e);
+  filter: var(--suit-lens-glow, none);
+}
+
+/* Emblem style switching (default vs big vs 2099 vs none) */
+#spidey-emblem-big,
+#spidey-emblem-2099 {
+  display: none;
+}
+#pet[data-emblem='big'] #spidey-emblem { display: none; }
+#pet[data-emblem='big'] #spidey-emblem-big { display: inline; }
+#pet[data-emblem='2099'] #spidey-emblem { display: none; }
+#pet[data-emblem='2099'] #spidey-emblem-2099 { display: inline; }
+#pet[data-emblem='none'] #spidey-emblem { display: none; }
+
+/* Toggleable suit extra layers */
+.suit-extra {
+  display: none;
+}
+.suit-extra.active {
+  display: inline;
+}
+#suit-extra-armor-lines {
+  stroke: var(--suit-accent, #fabd2f);
+}
+
+#suit-extra-spirit-flames.active {
+  transform-origin: 60px 30px;
+  animation: spirit-flicker 0.9s ease-in-out infinite alternate;
+}
+
+@keyframes spirit-flicker {
+  from { transform: scaleY(0.96) translateY(0.5px); opacity: 0.88; }
+  to { transform: scaleY(1.06) translateY(-1.5px); opacity: 1; }
+}
+
+/* Fixed Screen-Centered Suit Wardrobe Modal (never drifts with Spidey) */
+#suit-backdrop {
+  position: fixed;
+  inset: 0;
+  display: none;
+  background: rgba(20, 22, 23, 0.42);
+  z-index: 20;
+  pointer-events: auto;
+}
+#suit-backdrop.open {
+  display: block;
+}
+
+#suit-modal {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%) scale(0.94);
+  width: min(590px, calc(100vw - 44px));
+  max-height: min(540px, calc(100vh - 64px));
+  display: none;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px 12px;
+  box-sizing: border-box;
+  border-radius: 15px;
+  background: linear-gradient(180deg, rgba(40, 40, 40, 0.95), rgba(26, 28, 29, 0.97));
+  border: 1px solid rgba(215, 153, 33, 0.46);
+  box-shadow:
+    0 28px 70px rgba(0, 0, 0, 0.72),
+    0 0 0 1px rgba(254, 128, 25, 0.16),
+    inset 0 1px 0 rgba(235, 219, 178, 0.16);
+  z-index: 21;
+  pointer-events: auto;
+  opacity: 0;
+  transition: opacity 150ms ease, transform 170ms cubic-bezier(0.22, 1.25, 0.36, 1);
+}
+
+#suit-modal.open {
+  display: flex;
+  opacity: 1;
+  transform: translate(-50%, -50%) scale(1);
+}
+
+.suit-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(235, 219, 178, 0.14);
+}
+
+.suit-modal-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.suit-modal-kicker {
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: rgba(214, 93, 14, 0.3);
+  border: 1px solid rgba(254, 128, 25, 0.6);
+  color: #fabd2f;
+}
+
+.suit-modal-title {
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #fbf1c7;
+}
+
+.suit-modal-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.suit-active-pill {
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  font-size: 10px;
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(104, 157, 106, 0.24);
+  border: 1px solid rgba(142, 192, 124, 0.52);
+  color: #b8bb26;
+}
+
+#suit-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  overflow-y: auto;
+  padding: 2px 2px 4px;
+}
+
+.suit-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 6px 8px;
+  border-radius: 10px;
+  background: rgba(50, 48, 47, 0.72);
+  border: 1px solid rgba(168, 153, 132, 0.22);
+  color: #ebdbb2;
+  cursor: pointer;
+  text-align: center;
+  transition: transform 120ms ease, background 120ms ease, border-color 120ms ease, box-shadow 120ms ease;
+}
+
+.suit-card:hover {
+  transform: translateY(-2px);
+  background: rgba(214, 93, 14, 0.22);
+  border-color: rgba(254, 128, 25, 0.78);
+}
+
+.suit-card.selected {
+  background: rgba(215, 153, 33, 0.2);
+  border-color: #fabd2f;
+  box-shadow: 0 0 0 1px rgba(250, 189, 47, 0.45), inset 0 0 14px rgba(250, 189, 47, 0.14);
+}
+
+.suit-preview {
+  width: 44px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.suit-preview svg {
+  width: 42px;
+  height: 42px;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.55));
+}
+
+.suit-info {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.suit-name {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #fbf1c7;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.suit-tag {
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  font-size: 8.2px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  color: #a89984;
+}
+
+.suit-card.selected .suit-tag {
+  color: #fabd2f;
+}
+
+.suit-modal-footer {
+  display: flex;
+  justify-content: space-between;
+  padding-top: 6px;
+  border-top: 1px solid rgba(235, 219, 178, 0.1);
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  font-size: 9.8px;
+  color: #a89984;
+}
+
+
+/* ---- Phase 2: Late-Night Half-Mask, Batman & Bedtime ---- */
+/* SVG Night Overlays (hidden by default) */
+#night-half-mask,
+#night-batman-cowl,
+#night-batman-emblem {
+  display: none;
+}
+
+/* Half-pulled mask + yawn during midnight check-in */
+body.is-night-ask #night-half-mask {
+  display: inline;
+}
+
+.night-mask-cuff,
+.night-mask-lid {
+  fill: var(--suit-primary, #e23636);
+}
+
+body.is-night-ask .night-yawn-group {
+  transform-origin: 60px 66.5px;
+  animation: spidey-yawn 2.6s ease-in-out infinite;
+}
+
+body.is-night-ask #spidey-head {
+  transform-origin: 60px 70px;
+  animation: spidey-drowsy-sway 2.6s ease-in-out infinite;
+}
+
+@keyframes spidey-yawn {
+  0%, 16%, 100% { transform: scale(0.32, 0.24); }
+  45%, 64% { transform: scale(1.06, 1.15); }
+  84% { transform: scale(0.45, 0.35); }
+}
+
+@keyframes spidey-drowsy-sway {
+  0%, 100% { transform: rotate(-2deg) translateY(0px); }
+  50% { transform: rotate(2.5deg) translateY(-1.8px); }
+}
+
+/* Persistent Batman-Spidey Cowl & Emblem */
+body.is-night-batman #night-batman-cowl,
+body.is-night-batman #night-batman-emblem {
+  display: inline;
+}
+
+/* Hide conflicting head extras while Batman cowl is on */
+body.is-night-batman #suit-extra-punk-spikes,
+body.is-night-batman #suit-extra-spirit-flames,
+body.is-night-batman #suit-extra-noir-goggles,
+body.is-night-batman #spidey-emblem,
+body.is-night-batman #spidey-emblem-big,
+body.is-night-batman #spidey-emblem-2099 {
+  display: none !important;
+}
+
+#spidey-head.night-poof {
+  transform-origin: 60px 48px;
+  animation: batman-poof 360ms cubic-bezier(0.22, 1.45, 0.36, 1);
+}
+
+@keyframes batman-poof {
+  0% { transform: scale(0.76) rotate(-8deg); filter: brightness(1.6); }
+  60% { transform: scale(1.1) rotate(3deg); filter: brightness(1.15); }
+  100% { transform: scale(1) rotate(0deg); filter: brightness(1); }
+}
+
+/* Fixed Screen-Centered Midnight Study Check-In Modal */
+#night-backdrop {
+  position: fixed;
+  inset: 0;
+  display: none;
+  background: rgba(20, 22, 23, 0.38);
+  z-index: 20;
+  pointer-events: auto;
+}
+
+#night-backdrop.open {
+  display: block;
+}
+
+#night-modal {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%) scale(0.94);
+  width: min(360px, calc(100vw - 44px));
+  display: none;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 16px;
+  box-sizing: border-box;
+  border-radius: 14px;
+  background: linear-gradient(180deg, rgba(40, 40, 40, 0.95), rgba(26, 28, 29, 0.97));
+  border: 1px solid rgba(250, 189, 47, 0.48);
+  box-shadow:
+    0 24px 60px rgba(0, 0, 0, 0.7),
+    inset 0 1px 0 rgba(235, 219, 178, 0.16);
+  z-index: 21;
+  pointer-events: auto;
+  opacity: 0;
+  transition: opacity 150ms ease, transform 170ms cubic-bezier(0.22, 1.25, 0.36, 1);
+}
+
+#night-modal.open {
+  display: flex;
+  opacity: 1;
+  transform: translate(-50%, -50%) scale(1);
+}
+
+.night-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.night-kicker {
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: rgba(215, 153, 33, 0.24);
+  border: 1px solid rgba(250, 189, 47, 0.55);
+  color: #fabd2f;
+}
+
+.night-modal-question {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #fbf1c7;
+  line-height: 1.35;
+}
+
+.night-modal-sub {
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  font-size: 10.5px;
+  color: #a89984;
+  line-height: 1.4;
+}
+
+.night-modal-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.night-modal-actions .mini-btn {
+  flex: 1;
+  padding: 7px 10px;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.night-btn-yes {
+  background: rgba(214, 93, 14, 0.3) !important;
+  border-color: rgba(254, 128, 25, 0.72) !important;
+  color: #fbf1c7 !important;
+}
+
+.night-btn-yes:hover {
+  background: rgba(214, 93, 14, 0.5) !important;
+  border-color: #fabd2f !important;
+}
+
+.night-btn-no {
+  background: rgba(69, 133, 136, 0.24) !important;
+  border-color: rgba(131, 165, 152, 0.55) !important;
+  color: #ebdbb2 !important;
+}
+
+.night-btn-no:hover {
+  background: rgba(69, 133, 136, 0.42) !important;
+  border-color: #83a598 !important;
+}
+
+/* Bedtime Mode: Hide hanging buddy & show upright cozy mini-bed in bottom-right */
+body.is-night-bed #buddy-anchor,
+body.is-night-bed #web-overlay {
+  opacity: 0 !important;
+  pointer-events: none !important;
+  transition: opacity 260ms ease;
+}
+
+#bedtime-scene {
+  position: fixed;
+  right: 26px;
+  bottom: 22px;
+  width: 214px;
+  height: 134px;
+  z-index: 9;
+  display: none;
+  opacity: 0;
+  transform: translateY(12px) scale(0.94);
+  cursor: pointer;
+  pointer-events: none;
+  transition: opacity 320ms ease, transform 320ms cubic-bezier(0.22, 1.25, 0.36, 1);
+}
+
+#bedtime-scene.visible {
+  display: block;
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  pointer-events: auto;
+}
+
+#bedtime-svg {
+  width: 214px;
+  height: 134px;
+  overflow: visible;
+  filter: drop-shadow(0 10px 22px rgba(0, 0, 0, 0.45));
+  transition: filter 420ms ease;
+}
+
+#bedtime-scene.lamp-off #bedtime-svg {
+  filter: drop-shadow(0 10px 22px rgba(0, 0, 0, 0.6)) brightness(0.76) saturate(0.88);
+}
+
+.bed-mask-cloth {
+  fill: var(--suit-primary, #e23636);
+}
+
+.bed-mask-lens {
+  fill: var(--suit-lens-fill, #ffffff);
+  stroke: var(--suit-lens-stroke, #15151e);
+}
+
+#bed-lamp-cone {
+  opacity: 1;
+  transition: opacity 340ms ease;
+}
+
+#bed-moon-glow {
+  opacity: 0;
+  transition: opacity 550ms ease;
+}
+
+#bedtime-scene.lamp-off #bed-lamp-cone {
+  opacity: 0;
+}
+
+#bedtime-scene.lamp-off #bed-moon-glow {
+  opacity: 1;
+}
+
+#bedtime-scene.lamp-off #bed-lamp-shade {
+  fill: #504945;
+}
+
+#bedtime-scene.lamp-off #bed-lamp-bulb {
+  fill: #3c3836;
+}
+
+#bed-click-pop {
+  opacity: 0;
+  transform-origin: 170px 42px;
+}
+
+#bedtime-scene.lamp-click #bed-click-pop {
+  animation: bed-lamp-click 680ms ease-out forwards;
+}
+
+@keyframes bed-lamp-click {
+  0% { opacity: 0; transform: translateY(4px) scale(0.75); }
+  25% { opacity: 1; transform: translateY(-2px) scale(1.06); }
+  100% { opacity: 0; transform: translateY(-10px) scale(0.96); }
+}
+
+#bed-duvet {
+  transform-origin: 94px 102px;
+}
+
+#bedtime-scene.sleeping #bed-duvet {
+  animation: bed-breathe 3.6s ease-in-out infinite;
+}
+
+@keyframes bed-breathe {
+  0%, 100% { transform: scaleY(1); }
+  50% { transform: scaleY(1.045); }
+}
+
+#bed-zzz text {
+  opacity: 0;
+}
+
+#bedtime-scene.sleeping #bed-zzz .bz-1 {
+  animation: bed-zzz-float 2.8s ease-out infinite;
+}
+#bedtime-scene.sleeping #bed-zzz .bz-2 {
+  animation: bed-zzz-float 2.8s ease-out 0.85s infinite;
+}
+#bedtime-scene.sleeping #bed-zzz .bz-3 {
+  animation: bed-zzz-float 2.8s ease-out 1.7s infinite;
+}
+
+@keyframes bed-zzz-float {
+  0% { opacity: 0; transform: translate(0, 6px) scale(0.72); }
+  25% { opacity: 0.95; }
+  100% { opacity: 0; transform: translate(9px, -18px) scale(1.08); }
+}
+
+.bed-wake-tip {
+  position: absolute;
+  left: 50%;
+  bottom: 100%;
+  transform: translate(-50%, 2px);
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(40, 40, 40, 0.92);
+  border: 1px solid rgba(215, 153, 33, 0.42);
+  color: #ebdbb2;
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  font-size: 9.5px;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 160ms ease, transform 160ms ease;
+}
+
+#bedtime-scene:hover .bed-wake-tip {
+  opacity: 1;
+  transform: translate(-50%, -4px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body.is-night-ask .night-yawn-group,
+  body.is-night-ask #spidey-head,
+  #bedtime-scene.sleeping #bed-duvet,
+  #bedtime-scene.sleeping #bed-zzz text {
+    animation: none !important;
+  }
+}
+
+
+/* ---- Phase 3: Weather-Reactive Gear (Cold Scarf/Frost & Hot Sleeves/Sweat) ---- */
+.weather-cold-layer,
+.weather-hot-layer {
+  display: none;
+}
+
+body.is-weather-cold .weather-cold-layer {
+  display: inline;
+}
+
+body.is-weather-hot .weather-hot-layer {
+  display: inline;
+}
+
+/* Rolled-up sleeve cuffs dynamically inherit the active suit's primary color */
+#pet .weather-sleeve-cuff {
+  fill: var(--suit-primary, #e23636);
+}
+#pet .weather-sleeve-cuff-dark {
+  fill: var(--suit-primary-dark, #be2828);
+}
+body[data-expr='venom'] #pet .weather-sleeve-cuff {
+  fill: #161820;
+}
+body[data-expr='venom'] #pet .weather-sleeve-cuff-dark {
+  fill: #0f1016;
+}
+
+/* Periodic subtle shiver when cold (uses independent CSS 'translate' so scale/transform never clash!) */
+body.is-weather-cold:not(.is-night-bed) #buddy-anchor:not(.is-grabbed):not(.is-allfours) #pet {
+  animation: weather-shiver 5.4s ease-in-out infinite;
+}
+
+@keyframes weather-shiver {
+  0%, 76%, 100% { translate: 0 0; }
+  79% { translate: -1.6px 0; }
+  82% { translate: 1.6px 0.4px; }
+  85% { translate: -1.5px -0.3px; }
+  88% { translate: 1.4px 0; }
+  91% { translate: -1px 0; }
+  94% { translate: 0.7px 0; }
+}
+
+/* Cold breath puff & twinkling frost flakes */
+body.is-weather-cold .weather-cold-breath {
+  transform-origin: 96px 59px;
+  animation: weather-breath-puff 4.2s ease-out infinite;
+}
+
+@keyframes weather-breath-puff {
+  0%, 55% { opacity: 0; transform: translate(0, 0) scale(0.5); }
+  70% { opacity: 0.85; transform: translate(4px, -2px) scale(0.95); }
+  100% { opacity: 0; transform: translate(11px, -7px) scale(1.25); }
+}
+
+body.is-weather-cold .weather-frost-flake.wf-1 {
+  transform-origin: 20px 22px;
+  animation: weather-flake-twinkle 2.8s ease-in-out infinite alternate;
+}
+
+body.is-weather-cold .weather-frost-flake.wf-2 {
+  transform-origin: 100px 17px;
+  animation: weather-flake-twinkle 3.2s ease-in-out 0.9s infinite alternate;
+}
+
+@keyframes weather-flake-twinkle {
+  0% { opacity: 0.35; transform: translateY(-2px) rotate(0deg) scale(0.85); }
+  100% { opacity: 1; transform: translateY(3px) rotate(45deg) scale(1.08); }
+}
+
+/* Hot dripping sweat drops & shimmering heat waves */
+body.is-weather-hot .weather-sweat-drop.ws-1 {
+  animation: weather-sweat-drip 2.4s ease-in infinite;
+}
+
+body.is-weather-hot .weather-sweat-drop.ws-2 {
+  animation: weather-sweat-drip 2.9s ease-in 1.1s infinite;
+}
+
+@keyframes weather-sweat-drip {
+  0% { opacity: 0; transform: translateY(-4px) scale(0.75); }
+  20% { opacity: 1; transform: translateY(0px) scale(1); }
+  80% { opacity: 0.95; transform: translateY(7px) scale(0.96); }
+  100% { opacity: 0; transform: translateY(11px) scale(0.8); }
+}
+
+body.is-weather-hot .weather-heat-waves {
+  animation: weather-heat-rise 1.9s ease-in-out infinite;
+}
+
+@keyframes weather-heat-rise {
+  0% { opacity: 0.25; transform: translateY(3px); }
+  50% { opacity: 0.9; transform: translateY(-2px); }
+  100% { opacity: 0.25; transform: translateY(-6px); }
+}
+
+/* Wardrobe Footer Weather Toggle Pill */
+.suit-weather-pill {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(60, 56, 54, 0.8);
+  border: 1px solid rgba(168, 153, 132, 0.34);
+  color: #ebdbb2;
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  font-size: 9.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+.suit-weather-pill:hover {
+  background: rgba(214, 93, 14, 0.28);
+  border-color: rgba(254, 128, 25, 0.72);
+  color: #fbf1c7;
+}
+
+.suit-weather-pill.is-cold {
+  border-color: rgba(131, 165, 152, 0.65);
+  color: #83a598;
+}
+
+.suit-weather-pill.is-hot {
+  border-color: rgba(254, 128, 25, 0.68);
+  color: #fe8019;
+}
+
+.suit-weather-pill.is-muted {
+  opacity: 0.6;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body.is-weather-cold #pet,
+  body.is-weather-cold .weather-cold-breath,
+  body.is-weather-cold .weather-frost-flake,
+  body.is-weather-hot .weather-sweat-drop,
+  body.is-weather-hot .weather-heat-waves {
+    animation: none !important;
+  }
+}

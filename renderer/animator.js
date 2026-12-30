@@ -460,7 +460,7 @@
     const EMBLEM_BY_INDEX = ['symbiote', 'classicBack', 'scarlet', 'raimi', 'classicFront', 'spider2099'];
 
     radialWedgesEl.innerHTML = '';
-    radialHintEl.textContent = '×';
+    radialHintEl.textContent = 'SUITS';
     radialMenuEl.classList.remove('has-hint');
 
     wedges.forEach((w, i) => {
@@ -486,7 +486,7 @@
         radialMenuEl.classList.add('has-hint');
       });
       path.addEventListener('mouseleave', () => {
-        radialHintEl.textContent = '×';
+        radialHintEl.textContent = 'SUITS';
         radialMenuEl.classList.remove('has-hint');
       });
       path.addEventListener('click', (e) => {
@@ -1154,9 +1154,14 @@
     window.buddy.pick('close-panels');
   });
 
+  radialCenterEl.addEventListener('mouseenter', () => {
+    radialHintEl.textContent = 'SUITS';
+    radialMenuEl.classList.remove('has-hint');
+  });
+
   radialCenterEl.addEventListener('click', (e) => {
     e.stopPropagation();
-    window.buddy.pick('close-panels');
+    window.buddy.pick('suits');
   });
 
   document.addEventListener('click', (e) => {

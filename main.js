@@ -84,6 +84,20 @@ const state = {
   menu: false,
   pomoOpen: false,
   spotifyOpen: false,
+  suitsOpen: false,
+  suit: 'classic',
+  tempSuit: null,
+  nightMode: 'none', // 'none' | 'ask' | 'batman' | 'bed'
+  nightPromptedDate: '',
+  weather: {
+    available: false,
+    tempC: null,
+    mode: 'normal',
+    label: '',
+    city: '',
+    override: false,
+    gearEnabled: true,
+  },
   shelfOpen: false,
   clipboardOpen: false,
   githubOpen: false,
@@ -493,6 +507,11 @@ function getPublicState() {
     menu: state.menu,
     pomoOpen: state.pomoOpen,
     spotifyOpen: state.spotifyOpen,
+    suitsOpen: state.suitsOpen,
+    suit: state.tempSuit || state.suit,
+    savedSuit: state.suit,
+    nightMode: state.nightMode,
+    weather: state.weather,
     spotify: state.spotify,
     shelfOpen: state.shelfOpen,
     clipboardOpen: state.clipboardOpen,
@@ -790,13 +809,149 @@ function createWindow(metrics) {
   return win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
 }
 
+const VALID_SUITS = new Set([
+  'classic', 'symbiote', 'noir', 'scarlet', 'mk2', 'secret-war', 'stark',
+  'negative', 'insulated', 'punk', 'fear-itself', 'big-time', 'mk3',
+  '2099-black', 'iron-spider', 'velocity', 'mk4', 'spirit', '2099-white', 'vintage',
+]);
+
+function getSuitPrefsPath() {
+  return path.join(app.getPath('userData'), 'prefs.json');
+}
+
+function getNightDateKey(d = new Date()) {
+  const y = d.getFullYear();
+  const mo = String(d.getMonth() + 1).padStart(2, '0');
+  const da = String(d.getDate()).padStart(2, '0');
+  return `${y}-${mo}-${da}`;
+}
+
+function loadSuitPrefs() {
+  try {
+    const p = getSuitPrefsPath();
+    if (fs.existsSync(p)) {
+      const parsed = JSON.parse(fs.readFileSync(p, 'utf8'));
+      if (parsed && typeof parsed.suit === 'string' && VALID_SUITS.has(parsed.suit)) {
+        state.suit = parsed.suit;
+      }
+      if (parsed && typeof parsed.nightPromptedDate === 'string') {
+        state.nightPromptedDate = parsed.nightPromptedDate;
+      }
+    }
+  } catch {}
+}
+
+function saveSuitPrefs() {
+  try {
+    const p = getSuitPrefsPath();
+    fs.mkdirSync(path.dirname(p), { recursive: true });
+    let prev = {};
+    if (fs.existsSync(p)) {
+      try { prev = JSON.parse(fs.readFileSync(p, 'utf8')) || {}; } catch {}
+    }
+    prev.suit = state.suit;
+    prev.nightPromptedDate = state.nightPromptedDate;
+    fs.writeFileSync(p, JSON.stringify(prev, null, 2), 'utf8');
+  } catch {}
+}
+
+function triggerNightCheckin(manual = false) {
+  if (shuttingDown || isHibernated || isFullscreenHidden) return;
+  if (webSaverActive) stopWebSaver(false);
+  closePanels();
+  state.nightMode = 'ask';
+  if (!manual) {
+    state.nightPromptedDate = getNightDateKey();
+    saveSuitPrefs();
+  }
+  setInteractive(true);
+  sendToRenderer('buddy:event', { type: 'night', phase: 'ask' });
+  pushState(true);
+}
+
+function setNightMode(mode) {
+  const valid = new Set(['none', 'ask', 'batman', 'bed']);
+  const next = valid.has(mode) ? mode : 'none';
+  if (next === 'ask') {
+    triggerNightCheckin(true);
+    return;
+  }
+  closePanels();
+  state.nightMode = next;
+  setInteractive(false);
+  sendToRenderer('buddy:event', { type: 'night', phase: next === 'none' ? 'wake' : next });
+  pushState(true);
+}
+
+function checkMidnightRoutine() {
+  if (shuttingDown || isHibernated || isFullscreenHidden) return;
+  const now = new Date();
+  const hour = now.getHours();
+
+  // Auto-retire Batman mode in the morning (5 AM+)
+  if (hour >= 5 && state.nightMode === 'batman') {
+    setNightMode('none');
+    return;
+  }
+
+  // After midnight (12:00 AM - 3:59 AM), prompt once per night when idle/free
+  if (hour >= 0 && hour < 4) {
+    const todayKey = getNightDateKey(now);
+    if (state.nightPromptedDate === todayKey) return;
+    if (state.nightMode !== 'none') return;
+    if (webSaverActive || state.pomo.active || state.aiOpen || state.suitsOpen || state.grabbed || state.dragActive) {
+      return;
+    }
+    triggerNightCheckin(false);
+  }
+}
+
+function handleNightPowerEvent(kind) {
+  if (kind === 'suspend') {
+    if (state.nightMode === 'ask') {
+      state.nightMode = 'none';
+      pushState(true);
+    }
+    return;
+  }
+  if (kind === 'wake') {
+    // Reopening the laptop lid after going to bed wakes Spidey right back up
+    if (state.nightMode === 'bed') {
+      setNightMode('none');
+    } else if (state.nightMode === 'batman' && new Date().getHours() >= 5) {
+      setNightMode('none');
+    }
+  }
+}
+
+function setSuit(id, { temporary = false } = {}) {
+  if (id === null && temporary) {
+    state.tempSuit = null;
+    pushState(true);
+    return true;
+  }
+  const clean = String(id || '').trim();
+  if (!VALID_SUITS.has(clean)) return false;
+  if (temporary) {
+    state.tempSuit = clean;
+  } else {
+    state.suit = clean;
+    state.tempSuit = null;
+    saveSuitPrefs();
+  }
+  pushState(true);
+  return true;
+}
+
 function closePanels() {
   state.menu = false;
   state.pomoOpen = false;
   state.spotifyOpen = false;
+  state.suitsOpen = false;
   state.shelfOpen = false;
   state.clipboardOpen = false;
   state.githubOpen = false;
+  if (state.nightMode === 'ask') state.nightMode = 'none';
 }
 
 function registerCommandShortcut() {
@@ -939,7 +1094,7 @@ function setupIpc() {
         closeQwenBar();
         return;
       }
-      const opening = !(state.menu || state.pomoOpen || state.spotifyOpen || state.shelfOpen || state.clipboardOpen || state.githubOpen);
+      const opening = !(state.menu || state.pomoOpen || state.spotifyOpen || state.suitsOpen || state.shelfOpen || state.clipboardOpen || state.githubOpen);
       closePanels();
       state.menu = opening;
       if (!opening) setInteractive(false);
@@ -971,6 +1126,51 @@ function setupIpc() {
       state.spotifyOpen = opening;
       if (!opening) setInteractive(false);
       return pushState(true);
+    }
+
+    if (action === 'suits') {
+      const opening = !state.suitsOpen;
+      closePanels();
+      state.suitsOpen = opening;
+      setInteractive(opening);
+      return pushState(true);
+    }
+
+    if (action === 'set-suit') {
+      const nextId = typeof payload === 'string' ? payload : payload?.id;
+      if (state.nightMode === 'batman' || state.nightMode === 'ask') {
+        state.nightMode = 'none';
+      }
+      if (setSuit(nextId, { temporary: false })) {
+        sendToRenderer('buddy:event', { type: 'suit-changed', id: nextId });
+      }
+      return;
+    }
+
+    if (action === 'night-study') {
+      state.nightPromptedDate = getNightDateKey();
+      saveSuitPrefs();
+      setNightMode('batman');
+      return;
+    }
+
+    if (action === 'night-bed') {
+      state.nightPromptedDate = getNightDateKey();
+      saveSuitPrefs();
+      setNightMode('bed');
+      return;
+    }
+
+    if (action === 'night-wake') {
+      setNightMode('none');
+      return;
+    }
+
+    if (action === 'weather-toggle-gear') {
+      state.weather = { ...state.weather, gearEnabled: !state.weather.gearEnabled };
+      bus.emit('weather:override', { gearEnabled: state.weather.gearEnabled });
+      pushState(true);
+      return;
     }
 
     if (action === 'shelf') {
@@ -1104,6 +1304,12 @@ function setupBusHandlers() {
     pushState();
   });
 
+  bus.on('weather:update', (info) => {
+    if (!info) return;
+    state.weather = { ...state.weather, ...info };
+    pushState();
+  });
+
   bus.on('dotfiles:state', (info) => {
     if (typeof info.workspace === 'string') state.workspace = info.workspace;
     if (typeof info.mode === 'string') state.aeroMode = info.mode;
@@ -1163,6 +1369,25 @@ function setupBusHandlers() {
       setDragState(Boolean(payload.active), payload.kind || 'file');
     } else if (payload.type === 'clipboard' && typeof payload.action === 'string') {
       bus.emit('clipboard:action', { action: payload.action });
+    } else if (payload.type === 'suit') {
+      if (payload.action === 'open') {
+        closePanels();
+        state.suitsOpen = true;
+        setInteractive(true);
+        pushState(true);
+      } else if (payload.action === 'reset') {
+        setSuit(null, { temporary: true });
+      } else if (typeof payload.value === 'string') {
+        setSuit(payload.value, { temporary: Boolean(payload.temporary) });
+      }
+    } else if (payload.type === 'night') {
+      const act = String(payload.action || 'ask').toLowerCase();
+      if (act === 'batman' || act === 'study') setNightMode('batman');
+      else if (act === 'bed' || act === 'sleep') setNightMode('bed');
+      else if (act === 'wake' || act === 'stop' || act === 'reset') setNightMode('none');
+      else triggerNightCheckin(true);
+    } else if (payload.type === 'weather') {
+      bus.emit('weather:override', payload);
     } else if (payload.type === 'web-saver') {
       if (payload.action === 'stop') stopWebSaver(false);
       else startWebSaver(true);
@@ -1227,7 +1452,7 @@ const INNOCENT_WHISTLE_LINES = [
 function canAutoStartWebSaver() {
   if (webSaverActive || shuttingDown || isHibernated || isFullscreenHidden) return false;
   if (Date.now() < webSaverCooldownUntil) return false;
-  if (state.pomo.active || state.aiOpen || state.grabbed || state.dragActive) return false;
+  if (state.pomo.active || state.aiOpen || state.suitsOpen || state.grabbed || state.dragActive) return false;
   if (state.agents.some((a) => a.status === 'waiting')) return false;
   const threshold = Number(config.timers?.webSaverAfterSeconds ?? 300);
   if (!Number.isFinite(threshold) || threshold <= 0) return false;
@@ -1426,6 +1651,7 @@ async function init() {
     getStateSnapshot: () => getPublicState(),
     userDataPath: app.getPath('userData'),
   });
+  loadSuitPrefs();
   await pluginManager.initAll();
 
   startDragWatcher().catch((err) => {
@@ -1435,18 +1661,26 @@ async function init() {
   screen.on('display-added', () => scheduleSyncDisplay(true));
   screen.on('display-removed', () => scheduleSyncDisplay(true));
   screen.on('display-metrics-changed', () => scheduleSyncDisplay(false));
-  powerMonitor.on('suspend', () => hibernateForSleep('suspend'));
+  powerMonitor.on('suspend', () => {
+    handleNightPowerEvent('suspend');
+    hibernateForSleep('suspend');
+  });
   powerMonitor.on('lock-screen', () => hibernateForSleep('lock'));
   powerMonitor.on('shutdown', () => sessionStore?.markSleep('shutdown'));
   powerMonitor.on('resume', () => {
+    handleNightPowerEvent('wake');
     wakeFromSleep('resume').catch((e) => console.error('[Power] resume error:', e.message));
   });
   powerMonitor.on('unlock-screen', () => {
+    handleNightPowerEvent('wake');
     wakeFromSleep('unlock').catch((e) => console.error('[Power] unlock error:', e.message));
   });
 
   heartbeatInterval = setInterval(() => {
-    if (!isHibernated) sessionStore?.markActive();
+    if (!isHibernated) {
+      sessionStore?.markActive();
+      checkMidnightRoutine();
+    }
   }, 60000);
 
   startStatusLoop();

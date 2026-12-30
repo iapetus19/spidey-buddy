@@ -17,6 +17,25 @@
     </svg>
 
     <div id="menu-backdrop" class="hit"></div>
+    <div id="suit-backdrop" class="hit"></div>
+    <div id="suit-modal" class="hit glass-panel" role="dialog" aria-label="Spider-Man Suit Wardrobe">
+      <div class="suit-modal-header">
+        <div class="suit-modal-title-wrap">
+          <span class="suit-modal-kicker">WARDROBE</span>
+          <span class="suit-modal-title">Spider-Man Suits</span>
+        </div>
+        <div class="suit-modal-right">
+          <span id="suit-active-name" class="suit-active-pill">Classic Suit</span>
+          <button id="suit-close-btn" class="panel-close" aria-label="Close">×</button>
+        </div>
+      </div>
+      <div id="suit-grid"></div>
+      <div class="suit-modal-footer">
+        <span>20 Suits · Click to equip live</span>
+        <button id="suit-weather-pill" class="suit-weather-pill hit" type="button" title="Click to toggle weather gear">· --°C · Gear ON</button>
+        <span>ESC to close</span>
+      </div>
+    </div>
 
     <!-- Frosted Spotify Now-Playing Card (appears automatically on click when Spotify is active) -->
     <div id="spotify-card" class="hit glass-panel">
@@ -36,6 +55,125 @@
           <button class="mini-btn sp-btn" data-sp="open" title="Open Spotify">Open</button>
         </div>
       </div>
+    </div>
+
+    <div id="night-backdrop" class="hit"></div>
+    <div id="night-modal" class="hit glass-panel" role="dialog" aria-label="Late Night Check-In">
+      <div class="night-modal-head">
+        <span class="night-kicker">AFTER MIDNIGHT</span>
+        <button id="night-close-btn" class="panel-close" aria-label="Dismiss">×</button>
+      </div>
+      <div class="night-modal-question">*yaaaawn*… Past 12 AM. Staying up to study?</div>
+      <div class="night-modal-sub">Say yes for nocturnal backup, or no so I can hit the hay.</div>
+      <div class="night-modal-actions">
+        <button id="night-yes-btn" class="mini-btn night-btn-yes" type="button">Yes, studying</button>
+        <button id="night-no-btn" class="mini-btn night-btn-no" type="button">No, bedtime</button>
+      </div>
+    </div>
+
+    <!-- Upright Cozy Mini-Bed & Nightstand Scene (bottom-right when sleeping) -->
+    <div id="bedtime-scene" class="hit" title="Click to wake Spidey">
+      <svg id="bedtime-svg" viewBox="0 0 214 134" xmlns="http://www.w3.org/2000/svg" stroke-linecap="round" stroke-linejoin="round">
+        <defs>
+          <radialGradient id="bed-lamp-glow" cx="50%" cy="15%" r="85%">
+            <stop offset="0%" stop-color="rgba(250, 189, 47, 0.42)" />
+            <stop offset="55%" stop-color="rgba(254, 128, 25, 0.14)" />
+            <stop offset="100%" stop-color="rgba(250, 189, 47, 0)" />
+          </radialGradient>
+          <radialGradient id="bed-moon-aura" cx="50%" cy="50%" r="55%">
+            <stop offset="0%" stop-color="rgba(131, 165, 152, 0.22)" />
+            <stop offset="100%" stop-color="rgba(29, 32, 33, 0)" />
+          </radialGradient>
+        </defs>
+
+        <!-- Soft moonlight halo once lamp is off -->
+        <ellipse id="bed-moon-glow" cx="102" cy="78" rx="94" ry="52" fill="url(#bed-moon-aura)" />
+        <!-- Floor shadow -->
+        <ellipse cx="106" cy="122" rx="92" ry="7" fill="rgba(0, 0, 0, 0.42)" />
+
+        <!-- Nightstand (right side) -->
+        <g id="bed-nightstand">
+          <rect x="148" y="75" width="48" height="44" rx="5" fill="#504945" stroke="#181822" stroke-width="2.6" />
+          <rect x="145" y="71" width="54" height="7" rx="3" fill="#665c54" stroke="#181822" stroke-width="2.4" />
+          <rect x="154" y="84" width="36" height="13" rx="2.5" fill="#3c3836" stroke="#181822" stroke-width="1.8" />
+          <circle cx="172" cy="90.5" r="2" fill="#fabd2f" />
+          <rect x="154" y="101" width="36" height="12" rx="2.5" fill="#3c3836" stroke="#181822" stroke-width="1.8" />
+          <circle cx="172" cy="107" r="2" fill="#fabd2f" />
+        </g>
+
+        <!-- Taken-off Spider-Man Mask draped on nightstand (matches equipped suit!) -->
+        <g id="bed-mask">
+          <path class="bed-mask-cloth" d="M148 71 C147 61, 154 56, 161 58 C167 59, 170 65, 169 71 Q158 72.5 148 71 Z" stroke="#181822" stroke-width="2.2" />
+          <path class="bed-mask-lens" d="M152 63.5 Q155 62.5 157 65 Q155.5 67.8 152.8 67.2 Z" stroke-width="1.4" />
+          <path class="bed-mask-lens" d="M165.5 64 Q162.5 62.8 160.5 65.2 Q161.8 68 164.5 67.4 Z" stroke-width="1.4" />
+        </g>
+
+        <!-- Bedside Lamp -->
+        <g id="bed-lamp">
+          <ellipse cx="182" cy="70" rx="8" ry="2.6" fill="#3c3836" stroke="#181822" stroke-width="2" />
+          <line x1="182" y1="54" x2="182" y2="69" stroke="#a89984" stroke-width="3" />
+          <line x1="187" y1="54" x2="187" y2="62" stroke="#ebdbb2" stroke-width="1.2" />
+          <circle cx="187" cy="63" r="1.5" fill="#fabd2f" />
+          <path id="bed-lamp-shade" d="M172 39 L192 39 L196 55 L168 55 Z" fill="#fabd2f" stroke="#181822" stroke-width="2.4" />
+          <ellipse id="bed-lamp-bulb" cx="182" cy="55" rx="6" ry="2.2" fill="#fbf1c7" />
+        </g>
+
+        <!-- Tiny Wooden Bed + Unmasked Peter + Webbed Duvet -->
+        <g id="bed-frame">
+          <!-- Headboard & Footboard -->
+          <rect x="14" y="54" width="12" height="66" rx="4" fill="#665c54" stroke="#181822" stroke-width="2.6" />
+          <rect x="128" y="72" width="10" height="48" rx="3.5" fill="#665c54" stroke="#181822" stroke-width="2.6" />
+          <!-- Mattress -->
+          <rect x="24" y="88" width="106" height="19" rx="5" fill="#ebdbb2" stroke="#181822" stroke-width="2.4" />
+          <!-- Bed rail -->
+          <rect x="22" y="102" width="110" height="11" rx="3" fill="#504945" stroke="#181822" stroke-width="2.4" />
+          <!-- Fluffy Pillow -->
+          <ellipse cx="42" cy="82" rx="18.5" ry="9.5" transform="rotate(-10 42 82)" fill="#fbf1c7" stroke="#181822" stroke-width="2.2" />
+
+          <!-- Unmasked Secret Wars Peter Parker resting on pillow -->
+          <g id="bed-peter-head" transform="rotate(-16 45 73)">
+            <!-- Shaggy 80s comic back locks (feathered nape, no ponytail) -->
+            <path d="M35 67 L30 71 L33 74 L29 79 L34 80 L32 85 L39 83 L42 86 L47 84 L38 66 Z" fill="#3a2012" stroke="#181822" stroke-width="2" />
+            <!-- Angular Peter Parker face & jaw -->
+            <path d="M36.5 68 C36.5 60.5, 42 58, 48.5 58.8 C54.5 59.5, 56 65, 55.5 72.5 C55 78.8, 52 84.5, 46.5 85.2 C41.5 85.6, 37.5 82, 36.5 76 Z" fill="#f0c19e" stroke="#181822" stroke-width="2.2" />
+            <!-- Ear -->
+            <path d="M36.5 71.5 C34 71.8, 34 76.2, 36.8 76.8" fill="#f0c19e" stroke="#181822" stroke-width="1.8" />
+            <!-- Comic nose, brows, closed eyes & calm sleeping mouth -->
+            <path d="M47.8 71.8 L49.4 76.2 L47.4 76.8" fill="none" stroke="#b97d56" stroke-width="1.4" />
+            <path d="M41.2 69.2 L46.2 68.8 M49.5 68.8 L54 69.6" fill="none" stroke="#3a2012" stroke-width="1.85" />
+            <path d="M41.5 73 Q44 74.6 46.5 73.2 M49.6 73.2 Q52 74.6 54.2 73" fill="none" stroke="#181822" stroke-width="1.75" />
+            <path d="M45.2 80.5 Q47.8 81.2 50.2 80.2" fill="none" stroke="#181822" stroke-width="1.5" />
+            <!-- Feathered 80s shaggy bangs, crown tufts & sideburn -->
+            <path d="M35.5 72 C33.8 63.5, 38.8 55.8, 48.2 56.2 C54.5 56.5, 57.5 60.8, 56.2 67 C54.2 63.8, 52 62.5, 49.6 66 C49 63.4, 47.2 62.2, 44.5 66.2 C43.5 63.8, 41.5 63.6, 39.5 67.2 L38.6 73.8 L36.2 73.8 Z" fill="#4d2c18" stroke="#181822" stroke-width="2" />
+            <path d="M43 56.5 Q46.5 52.8 50.5 56 M38.5 58.2 Q35 55.5 33.5 59.5" fill="none" stroke="#4d2c18" stroke-width="2.2" />
+            <path d="M41 60 Q45.5 58.2 49.5 60.5 M51.5 60 Q54.5 61 55.2 64" fill="none" stroke="#7c4a2b" stroke-width="1.35" opacity="0.85" />
+          </g>
+
+          <!-- Webbed Duvet Blanket (tucked cleanly below chin) -->
+          <g id="bed-duvet">
+            <path d="M59 77 C76 72, 108 74, 129 82 L130 103 L59 103 Z" fill="#cc241d" stroke="#181822" stroke-width="2.4" />
+            <g fill="none" stroke="#301014" stroke-width="1" opacity="0.42">
+              <path d="M74 75 L76 102 M95 75 L97 102 M115 77 L116 102" />
+              <path d="M64 85 Q95 88 128 86 M62 95 Q95 98 129 96" />
+            </g>
+            <path d="M57 76 Q63 74.5 68 77.5 L66 103 L57 103 Z" fill="#ebdbb2" stroke="#181822" stroke-width="2.2" />
+          </g>
+        </g>
+
+        <!-- Warm Lamp Light Cone (fades out on click-off) -->
+        <polygon id="bed-lamp-cone" points="168,55 196,55 212,124 84,124" fill="url(#bed-lamp-glow)" pointer-events="none" />
+
+        <!-- Comic *click* pop when turning off the lamp -->
+        <text id="bed-click-pop" x="155" y="42" font-family="ui-monospace, 'SF Mono', Menlo, monospace" font-size="11" font-weight="800" fill="#fabd2f" stroke="#181822" stroke-width="2.8" paint-order="stroke">*click*</text>
+
+        <!-- Gentle Floating Zzz when asleep -->
+        <g id="bed-zzz" font-family="ui-monospace, 'SF Mono', Menlo, sans-serif" font-weight="800" fill="#83a598" stroke="#181822" stroke-width="2" paint-order="stroke">
+          <text class="bz-1" x="62" y="54" font-size="11">z</text>
+          <text class="bz-2" x="74" y="42" font-size="14">Z</text>
+          <text class="bz-3" x="88" y="29" font-size="11">z</text>
+        </g>
+      </svg>
+      <div class="bed-wake-tip">Click to wake Spidey</div>
     </div>
 
     <div id="radial-menu">
@@ -78,15 +216,20 @@
               <circle cx="112" cy="112" r="16.5" />
             </g>
             <circle id="radial-hub-dial" cx="112" cy="112" r="31.5" fill="none" stroke="rgba(215, 153, 33, 0.68)" stroke-width="1.35" stroke-dasharray="5 3.5" />
-            <circle cx="112" cy="112" r="13.5" fill="rgba(29, 32, 33, 0.82)" stroke="rgba(235, 219, 178, 0.18)" stroke-width="0.9" />
+            <circle cx="112" cy="112" r="17.5" fill="rgba(29, 32, 33, 0.86)" stroke="rgba(235, 219, 178, 0.2)" stroke-width="0.95" />
             <g stroke="rgba(254, 128, 25, 0.9)" stroke-width="1.5" stroke-linecap="round">
               <line x1="112" y1="77.5" x2="112" y2="82" />
               <line x1="112" y1="142" x2="112" y2="146.5" />
               <line x1="77.5" y1="112" x2="82" y2="112" />
               <line x1="142" y1="112" x2="146.5" y2="112" />
             </g>
+            <g id="radial-suit-icon" transform="translate(112, 106.5)">
+              <path d="M0 -8.5 C6.5 -8.5, 10 -4.5, 10 0.8 C10 6, 5.8 9.2, 0 9.2 C-5.8 9.2, -10 6, -10 0.8 C-10 -4.5, -6.5 -8.5, 0 -8.5 Z" fill="rgba(214, 93, 14, 0.28)" stroke="#fabd2f" stroke-width="1.35" />
+              <path d="M-7 -1.2 Q-3.5 -2.2 -1.2 1 Q-2 4.5 -5.2 4.2 Q-7.5 3.6 -7 -1.2 Z" fill="#fbf1c7" />
+              <path d="M7 -1.2 Q3.5 -2.2 1.2 1 Q2 4.5 5.2 4.2 Q7.5 3.6 7 -1.2 Z" fill="#fbf1c7" />
+            </g>
           </g>
-          <text id="radial-hint" x="112" y="112.5">×</text>
+          <text id="radial-hint" x="112" y="121.5">SUITS</text>
         </g>
       </svg>
     </div>
@@ -219,6 +362,16 @@
             <g id="spidey-breath">
               <!-- Pose 1: Normal Upright / Bottom-Floor Walking / Swinging / Hanging Body -->
               <g id="spidey-stand-body">
+                <g id="suit-extra-iron-arms" class="suit-extra" fill="none" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M46 78 L28 60 L15 69" stroke="#18181b" stroke-width="5.6" />
+                  <path d="M46 78 L28 60 L15 69" stroke="#f59e0b" stroke-width="2.8" />
+                  <path d="M45 84 L22 77 L11 90" stroke="#18181b" stroke-width="5.2" />
+                  <path d="M45 84 L22 77 L11 90" stroke="#fbbf24" stroke-width="2.5" />
+                  <path d="M74 78 L92 60 L105 69" stroke="#18181b" stroke-width="5.6" />
+                  <path d="M74 78 L92 60 L105 69" stroke="#f59e0b" stroke-width="2.8" />
+                  <path d="M75 84 L98 77 L109 90" stroke="#18181b" stroke-width="5.2" />
+                  <path d="M75 84 L98 77 L109 90" stroke="#fbbf24" stroke-width="2.5" />
+                </g>
                 <g id="spidey-legs" stroke="#181822" stroke-width="3">
                   <g id="spidey-leg-l" transform="rotate(6 49 95)">
                     <rect class="suit-blue" x="43" y="94" width="13" height="20" rx="6.5" fill="#1e5aa8" />
@@ -234,12 +387,24 @@
                   <path class="suit-red" d="M44 75 C35 78, 29 84, 29 93 C29 97, 37 98, 38 93 C39 87, 42 84, 46 81 Z" fill="#e23636" />
                   <path class="suit-blue-stroke" d="M35.5 84 Q34 88 34 90" fill="none" stroke="#1e5aa8" stroke-width="4" />
                   <circle class="suit-red" cx="33.5" cy="94.5" r="5.2" fill="#e23636" />
+                  <g id="weather-hot-arm-l" class="weather-hot-layer">
+                    <path d="M36.5 82.5 C31.2 85, 29 89, 29.2 93.2 C29.4 97, 36.8 97.6, 37.8 93.2 C38.5 89.2, 40 86.2, 42.2 84 Z" fill="#f0c19e" stroke="#181822" stroke-width="2.7" />
+                    <circle cx="33.5" cy="94.5" r="5.1" fill="#f0c19e" stroke="#181822" stroke-width="2.7" />
+                    <path class="weather-sleeve-cuff" d="M34.2 80.5 Q38.8 77.8 43.8 82.2 Q42.4 86.2 38 86.5 Q33.8 85.4 34.2 80.5 Z" stroke="#181822" stroke-width="2.4" />
+                    <path d="M36.4 82.8 Q39.4 81.8 41.6 83.8" fill="none" stroke="rgba(24,24,34,0.45)" stroke-width="1.2" />
+                  </g>
                 </g>
 
                 <g id="spidey-right-arm" stroke="#181822" stroke-width="3">
                   <path class="suit-red" d="M76 75 C85 78, 91 84, 91 93 C91 97, 83 98, 82 93 C81 87, 78 84, 74 81 Z" fill="#e23636" />
                   <path class="suit-blue-stroke" d="M84.5 84 Q86 88 86 90" fill="none" stroke="#1e5aa8" stroke-width="4" />
                   <circle class="suit-red" cx="86.5" cy="94.5" r="5.2" fill="#e23636" />
+                  <g id="weather-hot-arm-r" class="weather-hot-layer">
+                    <path d="M83.5 82.5 C88.8 85, 91 89, 90.8 93.2 C90.6 97, 83.2 97.6, 82.2 93.2 C81.5 89.2, 80 86.2, 77.8 84 Z" fill="#f0c19e" stroke="#181822" stroke-width="2.7" />
+                    <circle cx="86.5" cy="94.5" r="5.1" fill="#f0c19e" stroke="#181822" stroke-width="2.7" />
+                    <path class="weather-sleeve-cuff" d="M85.8 80.5 Q81.2 77.8 76.2 82.2 Q77.6 86.2 82 86.5 Q86.2 85.4 85.8 80.5 Z" stroke="#181822" stroke-width="2.4" />
+                    <path d="M83.6 82.8 Q80.6 81.8 78.4 83.8" fill="none" stroke="rgba(24,24,34,0.45)" stroke-width="1.2" />
+                  </g>
                 </g>
 
                 <g id="spidey-body">
@@ -252,10 +417,69 @@
                     <path d="M69 74 Q66 84 64.5 100" />
                     <path d="M46 80 Q60 83 74 80" />
                   </g>
+                  <g id="suit-extra-armor-lines" class="suit-extra" fill="none" stroke-width="1.45" opacity="0.9">
+                    <path d="M46 75.5 L53 80 L53 92 M74 75.5 L67 80 L67 92" />
+                    <path d="M45 94 Q60 97.5 75 94" />
+                  </g>
                   <g id="spidey-emblem" class="suit-emblem" fill="#181822" stroke="#181822" stroke-width="1.2">
                     <ellipse cx="60" cy="83.5" rx="2.4" ry="3.2" stroke="none" />
                     <circle cx="60" cy="79.5" r="1.4" stroke="none" />
                     <path d="M58 81 L54 78.5 M58 83 L53.5 83 M58 85 L54.5 88 M62 81 L66 78.5 M62 83 L66.5 83 M62 85 L65.5 88" fill="none" />
+                  </g>
+                  <g id="spidey-emblem-big" class="suit-emblem" fill="#181822" stroke="#181822" stroke-width="1.55">
+                    <path d="M60 76.5 L62.5 80.2 L60 82 L57.5 80.2 Z M60 81.5 L63.5 86 L60 92.5 L56.5 86 Z" stroke="none" />
+                    <path d="M57.5 81 L51 75.5 L47 77 M62.5 81 L69 75.5 L73 77 M57 83.2 L48 80.5 L46 84.5 M63 83.2 L72 80.5 L74 84.5 M57 85.5 L49 87.5 L47.5 92.5 M63 85.5 L71 87.5 L72.5 92.5 M58 88 L53 93 M62 88 L67 93" fill="none" />
+                  </g>
+                  <g id="spidey-emblem-2099" class="suit-emblem" fill="#ef4444" stroke="#ef4444" stroke-width="1.5">
+                    <path d="M60 76 L64 79.5 L62.8 84 L60 91.5 L57.2 84 L56 79.5 Z" stroke="none" />
+                    <path d="M56.5 79.5 L49 75.5 L47 79.5 M63.5 79.5 L71 75.5 L73 79.5 M56.8 82.5 L48 82.5 L47 87 M63.2 82.5 L72 82.5 L73 87 M58 86 L51.5 90 L50.5 94 M62 86 L68.5 90 L69.5 94" fill="none" />
+                  </g>
+                  <!-- Batman-Spidey comical yellow-oval chest emblem -->
+                  <g id="night-batman-emblem">
+                    <ellipse cx="60" cy="83.5" rx="8.8" ry="5.4" fill="#fabd2f" stroke="#111317" stroke-width="1.6" />
+                    <path d="M53 83.2 Q55 80.5 57.5 82.4 L58.6 80.2 L60 81.8 L61.4 80.2 L62.5 82.4 Q65 80.5 67 83.2 Q64.5 84 63 86.2 Q61.2 84.8 60 86.8 Q58.8 84.8 57 86.2 Q55.5 84 53 83.2 Z" fill="#111317" />
+                  </g>
+                  <!-- Scarlet Spider sleeveless blue hoodie -->
+                  <g id="suit-extra-hoodie" class="suit-extra">
+                    <path d="M42.5 73.5 Q60 69.5 77.5 73.5 L79 95.5 Q60 99 41 95.5 Z" fill="#2563eb" stroke="#181822" stroke-width="2.4" />
+                    <path d="M48 73.5 Q60 78.5 72 73.5" fill="none" stroke="#1e3a8a" stroke-width="2.2" />
+                    <path d="M54 76 L53 84 M66 76 L67 84" fill="none" stroke="#e2e8f0" stroke-width="1.4" />
+                    <g fill="#111827" stroke="#111827" stroke-width="1.4" transform="translate(2, 1) rotate(-8 60 85)">
+                      <ellipse cx="60" cy="85" rx="3" ry="4" stroke="none" />
+                      <path d="M57 82 L50 78 M63 82 L70 78 M56.5 85 L49 85 M63.5 85 L71 85 M57 88 L51 92 M63 88 L69 92" fill="none" />
+                    </g>
+                  </g>
+                  <!-- Spider-Punk studded denim vest -->
+                  <g id="suit-extra-punk-vest" class="suit-extra">
+                    <path d="M42.5 73.5 L53.5 74.5 L52 96.5 L41 95 Z" fill="#2563eb" stroke="#111827" stroke-width="2.2" />
+                    <path d="M77.5 73.5 L66.5 74.5 L68 96.5 L79 95 Z" fill="#2563eb" stroke="#111827" stroke-width="2.2" />
+                    <path d="M44 74.5 L53 81 M76 74.5 L67 81" fill="none" stroke="#93c5fd" stroke-width="1.2" />
+                    <circle cx="47" cy="81" r="1.2" fill="#e2e8f0" />
+                    <circle cx="46.5" cy="87" r="1.2" fill="#e2e8f0" />
+                    <circle cx="73" cy="81" r="1.2" fill="#e2e8f0" />
+                    <circle cx="73.5" cy="87" r="1.2" fill="#e2e8f0" />
+                  </g>
+                  <!-- Noir popped leather trench collar -->
+                  <g id="suit-extra-noir-collar" class="suit-extra">
+                    <path d="M41 74 L48 70 L60 79 L72 70 L79 74 L76 83 L60 88 L44 83 Z" fill="#1f1f24" stroke="#09090b" stroke-width="2.3" />
+                    <path d="M60 79 L60 99" fill="none" stroke="#09090b" stroke-width="2" />
+                    <circle cx="55.5" cy="88" r="1.2" fill="#71717a" />
+                    <circle cx="64.5" cy="88" r="1.2" fill="#71717a" />
+                    <circle cx="55.5" cy="94" r="1.2" fill="#71717a" />
+                    <circle cx="64.5" cy="94" r="1.2" fill="#71717a" />
+                  </g>
+                  <!-- Cold Weather: Cozy Gruvbox Striped Scarf (layers cleanly above all 20 suits) -->
+                  <g id="weather-cold-scarf" class="weather-cold-layer">
+                    <!-- Trailing scarf tail draped on chest -->
+                    <path d="M64 78 L74 79 L76 95.5 L65.5 96 Z" fill="#d65d0e" stroke="#181822" stroke-width="2.2" />
+                    <path d="M64.8 84 L74.6 84.5 M65.2 90 L75.2 90.5" fill="none" stroke="#fabd2f" stroke-width="2.5" />
+                    <!-- Cream knit fringes -->
+                    <path d="M67 96 L66.5 99.5 M70.5 96 L70.5 99.8 M74 95.8 L74.8 99.2" fill="none" stroke="#ebdbb2" stroke-width="1.7" />
+                    <!-- Snug neck wrap collar -->
+                    <path d="M40.5 73.5 Q60 79.5 79.5 73.5 Q81.5 78 78.5 82 Q60 87.2 41.5 82 Q38.5 78 40.5 73.5 Z" fill="#d65d0e" stroke="#181822" stroke-width="2.3" />
+                    <!-- Retro amber knit stripes -->
+                    <path d="M48 76.2 L47 83 M55 77.6 L54.5 84.2 M63 77.6 L63.5 84.2 M71 76.4 L72 83" fill="none" stroke="#fabd2f" stroke-width="2.3" />
+                    <path d="M44 79 Q60 83.8 76 79" fill="none" stroke="rgba(251,241,199,0.4)" stroke-width="1.1" />
                   </g>
                 </g>
 
@@ -289,6 +513,11 @@
                 <g id="crawl-arm-back">
                   <path class="suit-red-dark" d="M62 84 L71 86 L79 110 L70 112 L61 91 Z" fill="#be2828" />
                   <path class="suit-red-dark" d="M69 110 L82 110 Q85 116 78 116 L70 116 Q67 114 69 110 Z" fill="#be2828" />
+                  <g id="weather-hot-crawl-back" class="weather-hot-layer">
+                    <path d="M66 95 L74 96 L79 110 L70 112 Z" fill="#ddb08d" stroke="#181822" stroke-width="2.4" />
+                    <path d="M69 110 L82 110 Q85 116 78 116 L70 116 Q67 114 69 110 Z" fill="#ddb08d" stroke="#181822" stroke-width="2.4" />
+                    <path class="weather-sleeve-cuff-dark" d="M64 93 L74.5 94 L75.5 98.5 L65 97.5 Z" stroke="#181822" stroke-width="2.1" />
+                  </g>
                 </g>
 
                 <!-- Horizontal Spider Torso (parallel to wall/ceiling, classic Spider-Man crouch) -->
@@ -299,6 +528,11 @@
                   <g class="suit-emblem" fill="#181822" stroke="#181822" stroke-width="1.1">
                     <ellipse cx="49" cy="82.5" rx="2.7" ry="1.9" stroke="none" />
                     <path d="M46 82 L42 79.5 M47 84 L43 85.5 M52 82 L56 79.5 M51 84 L55 85.5" fill="none" />
+                  </g>
+                  <g id="weather-cold-crawl-scarf" class="weather-cold-layer">
+                    <path d="M61 77 Q69 85 62 98 L68 97 Q75 86 67 77 Z" fill="#d65d0e" stroke="#181822" stroke-width="2.1" />
+                    <path d="M63 82 L69 83 M63.5 89 L69.5 90" fill="none" stroke="#fabd2f" stroke-width="2" />
+                    <path d="M62 78 L53 73 L55 68 L65 75 Z" fill="#d65d0e" stroke="#181822" stroke-width="2" />
                   </g>
                 </g>
 
@@ -312,6 +546,11 @@
                 <g id="crawl-arm-front">
                   <path class="suit-red" d="M56 85 L65 86 L69 111 L60 111 L55 91 Z" fill="#e23636" />
                   <path class="suit-red" d="M59 110 L73 110 Q76 116 69 116 L60 116 Q57 114 59 110 Z" fill="#e23636" />
+                  <g id="weather-hot-crawl-front" class="weather-hot-layer">
+                    <path d="M58 96 L67 96 L69 111 L60 111 Z" fill="#f0c19e" stroke="#181822" stroke-width="2.4" />
+                    <path d="M59 110 L73 110 Q76 116 69 116 L60 116 Q57 114 59 110 Z" fill="#f0c19e" stroke="#181822" stroke-width="2.4" />
+                    <path class="weather-sleeve-cuff" d="M56 93.5 L67.5 94 L68 98.5 L56.5 98 Z" stroke="#181822" stroke-width="2.1" />
+                  </g>
                 </g>
               </g>
 
@@ -319,6 +558,19 @@
               <g id="spidey-head-pose">
                 <g id="spidey-head">
                   <g id="spidey-head-tilt">
+                    <!-- Spirit Spider spectral blue flames -->
+                    <g id="suit-extra-spirit-flames" class="suit-extra">
+                      <path d="M26 42 Q18 22 33 14 Q36 5 48 11 Q58 -1 66 10 Q78 3 84 14 Q99 20 94 42 Q84 22 60 20 Q36 22 26 42 Z" fill="#3b82f6" opacity="0.88" />
+                      <path d="M32 36 Q28 19 42 15 Q51 6 60 13 Q70 5 78 16 Q91 21 88 36 Q74 22 60 21 Q46 22 32 36 Z" fill="#93c5fd" opacity="0.92" />
+                    </g>
+                    <!-- Spider-Punk metallic mohawk spikes -->
+                    <g id="suit-extra-punk-spikes" class="suit-extra" fill="#e2e8f0" stroke="#111827" stroke-width="2">
+                      <path d="M36 22 L28 10 L43 17 Z" />
+                      <path d="M44 17 L41 3 L53 15 Z" />
+                      <path d="M54 15 L60 1 L66 15 Z" />
+                      <path d="M67 15 L79 3 L76 17 Z" />
+                      <path d="M77 17 L92 10 L84 22 Z" />
+                    </g>
                     <use class="suit-red" href="#headSilhouette" fill="#e23636" stroke="#181822" stroke-width="3.4" />
                     <g clip-path="url(#headClip)">
                       <g id="spidey-web-face" class="suit-web" fill="none" stroke="#2d0c10" stroke-width="1.2" opacity="0.44">
@@ -421,6 +673,13 @@
                         </g>
                       </g>
 
+                      <g id="suit-extra-noir-goggles" class="suit-extra" fill="none" stroke="#a1a1aa" stroke-width="2.4">
+                        <ellipse cx="43" cy="48" rx="13.5" ry="12" />
+                        <ellipse cx="77" cy="48" rx="13.5" ry="12" />
+                        <line x1="56.5" y1="47.5" x2="63.5" y2="47.5" stroke="#71717a" stroke-width="2.8" />
+                        <line x1="25" y1="45" x2="29.5" y2="46" stroke="#52525b" stroke-width="3" />
+                        <line x1="90.5" y1="46" x2="95" y2="45" stroke="#52525b" stroke-width="3" />
+                      </g>
                       <g id="acc-glasses" class="acc" fill="rgba(165,220,255,0.22)" stroke="#111827" stroke-width="2.6">
                         <rect x="28" y="38.5" width="28" height="20" rx="6" />
                         <rect x="64" y="38.5" width="28" height="20" rx="6" />
@@ -430,6 +689,64 @@
                         <path d="M33 43 L38 43 L33 50" fill="none" stroke="rgba(255,255,255,0.65)" stroke-width="1.5" />
                         <path d="M69 43 L74 43 L69 50" fill="none" stroke="rgba(255,255,255,0.65)" stroke-width="1.5" />
                       </g>
+                    </g>
+
+                    <!-- Late-Night Half-Pulled Mask & Animated Yawn -->
+                    <g id="night-half-mask">
+                      <g clip-path="url(#headClip)">
+                        <!-- Exposed lower face skin -->
+                        <path d="M22 54 Q60 50.5 98 54 L98 78 L22 78 Z" fill="#f3c6a5" />
+                        <!-- Soft nose bridge & blush -->
+                        <path d="M58 57.5 Q60 59.5 62 57.5" fill="none" stroke="#c58b67" stroke-width="1.6" />
+                        <ellipse cx="38" cy="61.5" rx="4.6" ry="2.2" fill="#fb7185" opacity="0.42" />
+                        <ellipse cx="82" cy="61.5" rx="4.6" ry="2.2" fill="#fb7185" opacity="0.42" />
+                        <!-- Rolled-up mask hem (matches active suit color) -->
+                        <path class="night-mask-cuff" d="M21 53.5 Q60 48.5 99 53.5 L99 58 Q60 53 21 58 Z" stroke="#181822" stroke-width="2.1" />
+                        <!-- Animated Yawning Mouth -->
+                        <g class="night-yawn-group">
+                          <ellipse cx="60" cy="66.5" rx="6.5" ry="5.6" fill="#7f1d1d" stroke="#181822" stroke-width="2" />
+                          <path d="M55.8 69.2 Q60 66.2 64.2 69.2 Q60 72.2 55.8 69.2 Z" fill="#fb7185" />
+                        </g>
+                      </g>
+                      <!-- Droopy sleepy eyelids over lenses -->
+                      <path class="night-mask-lid" d="M29 35 Q43 32 56 44 Q43 47 30 43.5 Z" stroke="#181822" stroke-width="2.2" />
+                      <path class="night-mask-lid" d="M91 35 Q77 32 64 44 Q77 47 90 43.5 Z" stroke="#181822" stroke-width="2.2" />
+                      <use href="#headSilhouette" fill="none" stroke="#181822" stroke-width="3.4" />
+                    </g>
+
+                    <!-- Persistent Batman-Spidey Cowl ("I'm Batman.") -->
+                    <g id="night-batman-cowl">
+                      <!-- Pointy Bat-Ears -->
+                      <path d="M30 33 L26 1 L44 19 Z" fill="#1e2028" stroke="#090a0e" stroke-width="3" />
+                      <path d="M90 33 L94 1 L76 19 Z" fill="#1e2028" stroke="#090a0e" stroke-width="3" />
+                      <path d="M31 27 L29 8 L39 20 Z" fill="#2d313d" />
+                      <path d="M89 27 L91 8 L81 20 Z" fill="#2d313d" />
+                      <!-- Dark Cowl Base -->
+                      <use href="#headSilhouette" fill="#1e2028" stroke="#090a0e" stroke-width="3.4" />
+                      <g clip-path="url(#headClip)">
+                        <!-- Subtle cowl highlight -->
+                        <ellipse cx="45" cy="24" rx="11" ry="4" transform="rotate(-16 45 24)" fill="#4b5163" opacity="0.45" />
+                        <!-- Classic Batman chin cutout -->
+                        <path d="M40 58 Q60 54.5 80 58 L77 77 L43 77 Z" fill="#f3c6a5" stroke="#090a0e" stroke-width="2.2" />
+                        <!-- Deadpan serious Batman mouth -->
+                        <path d="M51.5 67.2 Q60 65.2 68.5 67.2" fill="none" stroke="#181822" stroke-width="2.2" />
+                      </g>
+                      <use href="#headSilhouette" fill="none" stroke="#090a0e" stroke-width="3.4" />
+                      <!-- Brooding narrow white Batman lenses -->
+                      <path d="M33 41.5 L54.5 46.8 L49.5 52 L34.5 49 Z" fill="#ffffff" stroke="#090a0e" stroke-width="2.6" />
+                      <path d="M87 41.5 L65.5 46.8 L70.5 52 L85.5 49 Z" fill="#ffffff" stroke="#090a0e" stroke-width="2.6" />
+                      <!-- Furrowed bat-brow -->
+                      <path d="M32 39 L55 45 M88 39 L65 45" fill="none" stroke="#090a0e" stroke-width="2.4" />
+                    </g>
+
+                    <!-- Cold Weather: Frost Rim & Tiny Icicles -->
+                    <g id="weather-cold-head" class="weather-cold-layer" pointer-events="none">
+                      <path d="M35 23 Q48 14 60 15 Q72 14 85 23 Q74 19.5 60 19 Q46 19.5 35 23 Z" fill="#e0f2fe" stroke="#38bdf8" stroke-width="1.3" opacity="0.92" />
+                      <!-- Tiny icicles hanging along brow/cheek rim -->
+                      <path d="M33 25 L35.5 32.5 L38 24.5 Z" fill="#bae6fd" stroke="#0284c7" stroke-width="1.2" />
+                      <path d="M41 21 L43 27 L45 20.5 Z" fill="#e0f2fe" stroke="#0284c7" stroke-width="1.1" />
+                      <path d="M76 20.5 L78.2 28 L80.5 21.5 Z" fill="#bae6fd" stroke="#0284c7" stroke-width="1.2" />
+                      <path d="M84 24.5 L86 30.5 L88 26 Z" fill="#e0f2fe" stroke="#0284c7" stroke-width="1.1" />
                     </g>
 
                     <g id="acc-headphones" class="acc">
@@ -487,6 +804,43 @@
                     <path d="M22 28 L22 17 L28 15" fill="none" stroke="#38bdf8" stroke-width="2.3" />
                     <ellipse cx="19.5" cy="28.5" rx="3" ry="2.2" fill="#38bdf8" stroke="none" />
                   </g>
+                  <!-- Cold Weather FX: Chilly breath puff & tiny frost flakes -->
+                  <g id="weather-cold-fx" class="weather-cold-layer" pointer-events="none">
+                    <g class="weather-frost-flake wf-1" stroke="#bae6fd" stroke-width="1.4">
+                      <line x1="17" y1="22" x2="23" y2="22" />
+                      <line x1="20" y1="19" x2="20" y2="25" />
+                      <line x1="18" y1="20" x2="22" y2="24" />
+                      <line x1="22" y1="20" x2="18" y2="24" />
+                    </g>
+                    <g class="weather-frost-flake wf-2" stroke="#e0f2fe" stroke-width="1.3">
+                      <line x1="97" y1="17" x2="103" y2="17" />
+                      <line x1="100" y1="14" x2="100" y2="20" />
+                      <line x1="98" y1="15" x2="102" y2="19" />
+                      <line x1="102" y1="15" x2="98" y2="19" />
+                    </g>
+                    <g class="weather-cold-breath" fill="rgba(224,242,254,0.75)" stroke="#7dd3fc" stroke-width="1">
+                      <circle cx="96" cy="59" r="3.4" />
+                      <circle cx="101.5" cy="56.5" r="4.4" />
+                      <circle cx="107" cy="54" r="3" />
+                    </g>
+                  </g>
+
+                  <!-- Hot Weather FX: Dripping sweat drops & warm heat waves -->
+                  <g id="weather-hot-fx" class="weather-hot-layer" pointer-events="none">
+                    <g class="weather-sweat-drop ws-1">
+                      <path d="M95 25 C95 25, 100.5 32.5, 100.5 36.2 A5.5 5.5 0 0 1 89.5 36.2 C89.5 32.5, 95 25, 95 25 Z" fill="#38bdf8" stroke="#0c4a6e" stroke-width="1.7" />
+                      <circle cx="93.2" cy="34.8" r="1.3" fill="#e0f2fe" />
+                    </g>
+                    <g class="weather-sweat-drop ws-2">
+                      <path d="M24 31 C24 31, 27.6 36.2, 27.6 38.6 A3.6 3.6 0 0 1 20.4 38.6 C20.4 36.2, 24 31, 24 31 Z" fill="#38bdf8" stroke="#0c4a6e" stroke-width="1.4" />
+                    </g>
+                    <g class="weather-heat-waves" fill="none" stroke="#fe8019" stroke-width="1.8" opacity="0.82">
+                      <path d="M44 12 Q42 8.5 44.5 5.5 Q47 2.5 44.5 0" />
+                      <path d="M60 10 Q57.5 6.5 60 3.5 Q62.5 0.5 60 -2" stroke="#fabd2f" />
+                      <path d="M76 12 Q73.5 8.5 76 5.5 Q78.5 2.5 76 0" />
+                    </g>
+                  </g>
+
                   <g id="fx-question" class="fx">
                     <circle cx="98" cy="18" r="10.5" fill="rgba(24,26,34,0.88)" stroke="rgba(255,255,255,0.45)" stroke-width="1.5" />
                     <text x="98" y="23" text-anchor="middle" font-size="14" font-weight="800" fill="#fde047" font-family="-apple-system,sans-serif">?</text>
@@ -499,12 +853,16 @@
       </div>
     </div>
   </div>
+  <script src="./suits.js"></script>
   <script src="./character.js"></script>
   <script src="./physics.js"></script>
   <script src="./web-saver.js"></script>
   <script src="./animator.js"></script>
   <script src="./spotify-ui.js"></script>
   <script src="./extras-ui.js"></script>
+  <script src="./suits-ui.js"></script>
+  <script src="./night-ui.js"></script>
+  <script src="./weather-ui.js"></script>
   <script src="./qwen-bar.js"></script>
 </body>
 </html>
