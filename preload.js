@@ -24,6 +24,8 @@ contextBridge.exposeInMainWorld('buddy', {
   aiConfirm: (id, approved) =>
     ipcRenderer.send('buddy:ai-confirm', String(id), Boolean(approved)),
   aiClose: () => ipcRenderer.send('buddy:ai-close'),
+  linkAction: (action, payload) =>
+    ipcRenderer.send('buddy:link-action', String(action), payload ?? null),
   startDrag: (id) => ipcRenderer.send('buddy:start-drag', String(id)),
   getPathForFile: (file) => {
     try {

@@ -14,6 +14,7 @@ const config = require('./plugins/config');
 const { createHaptics } = require('./main/haptics');
 const { createPomodoro } = require('./main/pomodoro');
 const { createSuitsNight } = require('./main/suits-night');
+const { createSecretLink } = require('./main/secret-link');
 const { createFullscreen } = require('./main/fullscreen');
 const { createWebSaver } = require('./main/web-saver');
 const { createDragSnag } = require('./main/drag-snag');
@@ -460,6 +461,10 @@ function getPublicState() {
     suitsOpen: state.suitsOpen,
     suit: state.tempSuit || state.suit,
     savedSuit: state.suit,
+    customSuits: state.customSuits || [],
+    linkActive: Boolean(state.linkActive),
+    linkRole: state.linkRole || '',
+    linkTheme: state.linkTheme || null,
     nightMode: state.nightMode,
     weather: state.weather,
     spotify: state.spotify,
@@ -736,6 +741,16 @@ const {
   stopWebSaver: (caught) => stopWebSaver(caught),
 });
 
+const secretLink = createSecretLink({
+  app,
+  state,
+  VALID_SUITS,
+  setSuit,
+  sendToRenderer: (...args) => sendToRenderer(...args),
+  pushState: (force) => pushState(force),
+  isSuppressed: () => shuttingDown || isHibernated || isFullscreenHidden(),
+});
+
 function closePanels() {
   state.menu = false;
   state.pomoOpen = false;
@@ -821,7 +836,17 @@ function setupIpc() {
   });
 
   ipcMain.on('buddy:ai-ask', (_event, prompt, opts) => {
+    if (secretLink?.tryHandleSearchCommand(prompt)) {
+      closePanels();
+      setInteractive(false);
+      pushState(true);
+      return;
+    }
     aiAgent?.ask(prompt, opts || {});
+  });
+
+  ipcMain.on('buddy:link-action', (_event, action, payload) => {
+    secretLink?.handleAction(action, payload);
   });
 
   ipcMain.on('buddy:ai-confirm', (_event, id, approved) => {
@@ -1145,6 +1170,7 @@ function setupBusHandlers() {
   bus.on('weather:update', (info) => {
     if (!info) return;
     state.weather = { ...state.weather, ...info };
+    secretLink?.onWeatherUpdate(state.weather);
     pushState();
   });
 
@@ -1430,8 +1456,10 @@ async function init() {
     getStateSnapshot: () => getPublicState(),
     userDataPath: app.getPath('userData'),
   });
+  secretLink?.preloadCachedConfig();
   loadSuitPrefs();
   await pluginManager.initAll();
+  secretLink?.init().catch(() => {});
 
   initHapticHelper().catch(() => {});
 
@@ -1450,10 +1478,12 @@ async function init() {
   powerMonitor.on('shutdown', () => sessionStore?.markSleep('shutdown'));
   powerMonitor.on('resume', () => {
     handleNightPowerEvent('wake');
+    secretLink?.handlePowerWake();
     wakeFromSleep('resume').catch((e) => console.error('[Power] resume error:', e.message));
   });
   powerMonitor.on('unlock-screen', () => {
     handleNightPowerEvent('wake');
+    secretLink?.handlePowerWake();
     wakeFromSleep('unlock').catch((e) => console.error('[Power] unlock error:', e.message));
   });
 

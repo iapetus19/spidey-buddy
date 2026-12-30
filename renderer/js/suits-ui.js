@@ -20,6 +20,8 @@
   ];
 
   let appliedSuitId = '';
+  let customSuitsSig = '';
+  const customSuitIds = new Set();
   let isOpen = false;
 
   function applySuit(suitId) {
@@ -129,8 +131,47 @@
   buildGrid();
   applySuit('classic');
 
+function syncCustomSuits(list) {
+    const incoming = Array.isArray(list) ? list : [];
+    const sig = JSON.stringify(incoming);
+    if (sig === customSuitsSig) return;
+    customSuitsSig = sig;
+
+    for (let i = SUITS.length - 1; i >= 0; i--) {
+      if (customSuitIds.has(SUITS[i].id)) {
+        delete SUITS_MAP[SUITS[i].id];
+        SUITS.splice(i, 1);
+      }
+    }
+    customSuitIds.clear();
+
+    for (const suit of incoming) {
+      if (!suit || typeof suit.id !== 'string') continue;
+      customSuitIds.add(suit.id);
+      SUITS.push(suit);
+      SUITS_MAP[suit.id] = suit;
+    }
+
+    buildGrid();
+    if (appliedSuitId && !SUITS_MAP[appliedSuitId]) {
+      appliedSuitId = '';
+      applySuit('classic');
+    } else if (appliedSuitId && SUITS_MAP[appliedSuitId]) {
+      const target = appliedSuitId;
+      appliedSuitId = '';
+      applySuit(target);
+    }
+  }
+
+  window.buddy.onEvent((payload) => {
+    if (payload && payload.type === 'link:config' && Array.isArray(payload.suits)) {
+      syncCustomSuits(payload.suits);
+    }
+  });
+
   window.buddy.onState((s) => {
     if (!s) return;
+    if (Array.isArray(s.customSuits)) syncCustomSuits(s.customSuits);
     if (s.suit) applySuit(s.suit);
     const shouldOpen = Boolean(s.suitsOpen && !s.aiOpen && !s.grabbed && !s.dragActive);
     if (shouldOpen !== isOpen) setModalOpen(shouldOpen);

@@ -309,9 +309,10 @@
         this.cy,
         Math.max(this.width, this.height) * 0.72
       );
-      grad.addColorStop(0, 'rgba(255, 255, 255, ' + (0.01 * veilIn).toFixed(3) + ')');
-      grad.addColorStop(0.55, 'rgba(15, 18, 26, ' + (0.02 * veilIn).toFixed(3) + ')');
-      grad.addColorStop(1, 'rgba(12, 10, 16, ' + (0.06 * veilIn).toFixed(3) + ')');
+      const pal = window.__spideyWebPalette || null;
+      grad.addColorStop(0, 'rgba(' + (pal?.veil0 || '255, 255, 255') + ', ' + ((pal ? 0.045 : 0.01) * veilIn).toFixed(3) + ')');
+      grad.addColorStop(0.55, 'rgba(' + (pal?.veil1 || '15, 18, 26') + ', ' + (0.025 * veilIn).toFixed(3) + ')');
+      grad.addColorStop(1, 'rgba(' + (pal?.veil2 || '12, 10, 16') + ', ' + (0.06 * veilIn).toFixed(3) + ')');
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, this.width, this.height);
       if (!this.grainPattern) { const g = document.createElement("canvas"); g.width = 128; g.height = 128; const gx = g.getContext("2d"); const img = gx.createImageData(128, 128); const d = img.data; for (let i = 0; i < d.length; i += 4) { const v = Math.random() < 0.5 ? 255 : 0; d[i] = v; d[i + 1] = v; d[i + 2] = v; d[i + 3] = Math.floor(Math.random() * 85); } gx.putImageData(img, 0, 0); this.grainPattern = ctx.createPattern(g, "repeat"); }
@@ -339,8 +340,8 @@
         ctx.stroke();
       };
 
-      drawSpokes('rgba(248, 250, 255, ' + (0.36 * alpha).toFixed(3) + ')', 5.6);
-      drawSpokes('rgba(10, 10, 14, ' + (0.94 * alpha).toFixed(3) + ')', 3.4);
+      drawSpokes('rgba(' + (pal?.spokeOuterRgb || '248, 250, 255') + ', ' + ((pal?.spokeOuterAlpha ?? 0.36) * alpha).toFixed(3) + ')', pal?.spokeOuterW ?? 5.6);
+      drawSpokes('rgba(' + (pal?.spokeInnerRgb || '10, 10, 14') + ', ' + ((pal?.spokeInnerAlpha ?? 0.94) * alpha).toFixed(3) + ')', pal?.spokeInnerW ?? 3.4);
 
       // Projectile tip glints while each spoke is actively flying out
       if (nowElapsed >= 0 && nowElapsed < this.spokePhaseMs + 260) {
@@ -352,7 +353,7 @@
             const ty = this.cy + sp.sin * dist;
             ctx.beginPath();
             ctx.arc(tx, ty, 3.6, 0, Math.PI * 2);
-            ctx.fillStyle = 'rgba(255, 255, 255, ' + (0.92 * alpha).toFixed(3) + ')';
+            ctx.fillStyle = 'rgba(' + (pal?.glintRgb || '255, 255, 255') + ', ' + (0.92 * alpha).toFixed(3) + ')';
             ctx.fill();
           }
         }
@@ -403,8 +404,8 @@
           ctx.stroke();
         };
 
-        drawRings('rgba(248, 250, 255, ' + (0.32 * alpha).toFixed(3) + ')', 4.6);
-        drawRings('rgba(10, 10, 14, ' + (0.92 * alpha).toFixed(3) + ')', 2.6);
+        drawRings('rgba(' + (pal?.ringOuterRgb || '248, 250, 255') + ', ' + ((pal?.ringOuterAlpha ?? 0.32) * alpha).toFixed(3) + ')', pal?.ringOuterW ?? 4.6);
+        drawRings('rgba(' + (pal?.ringInnerRgb || '10, 10, 14') + ', ' + ((pal?.ringInnerAlpha ?? 0.92) * alpha).toFixed(3) + ')', pal?.ringInnerW ?? 2.6);
       }
 
       // 3. Bold comic central hub knot
@@ -412,10 +413,10 @@
         const hubA = Math.min(1, (spokeElapsed - 120) / 300) * alpha;
         ctx.beginPath();
         ctx.arc(this.cx, this.cy, 19, 0, Math.PI * 2);
-        ctx.strokeStyle = 'rgba(248, 250, 255, ' + (0.34 * hubA).toFixed(3) + ')';
+        ctx.strokeStyle = 'rgba(' + (pal?.hubOuterRgb || '248, 250, 255') + ', ' + ((pal?.hubOuterAlpha ?? 0.34) * hubA).toFixed(3) + ')';
         ctx.lineWidth = 4.4;
         ctx.stroke();
-        ctx.strokeStyle = 'rgba(10, 10, 14, ' + (0.92 * hubA).toFixed(3) + ')';
+        ctx.strokeStyle = 'rgba(' + (pal?.hubInnerRgb || '10, 10, 14') + ', ' + ((pal?.hubInnerAlpha ?? 0.92) * hubA).toFixed(3) + ')';
         ctx.lineWidth = 2.6;
         ctx.stroke();
       }
@@ -425,18 +426,18 @@
         ctx.beginPath();
         ctx.moveTo(spideyX, spideyY);
         ctx.lineTo(activeTip.x, activeTip.y);
-        ctx.strokeStyle = 'rgba(10, 10, 14, 0.72)';
+        ctx.strokeStyle = pal?.strandOuter || 'rgba(10, 10, 14, 0.72)';
         ctx.lineWidth = 3.8;
         ctx.stroke();
-        ctx.strokeStyle = 'rgba(248, 252, 255, 0.94)';
+        ctx.strokeStyle = pal?.strandInner || 'rgba(248, 252, 255, 0.94)';
         ctx.lineWidth = 1.6;
         ctx.stroke();
 
         ctx.beginPath();
         ctx.arc(activeTip.x, activeTip.y, 4.2, 0, Math.PI * 2);
-        ctx.fillStyle = '#ffffff';
+        ctx.fillStyle = pal?.tipFill || '#ffffff';
         ctx.fill();
-        ctx.strokeStyle = '#0a0a0e';
+        ctx.strokeStyle = pal?.tipStroke || '#0a0a0e';
         ctx.lineWidth = 1.6;
         ctx.stroke();
       }
@@ -457,9 +458,9 @@
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
           ctx.lineWidth = 3.6;
-          ctx.strokeStyle = '#0a0a0e';
+          ctx.strokeStyle = pal?.thwipStroke || '#0a0a0e';
           ctx.strokeText('THWIP!', 0, 0);
-          ctx.fillStyle = '#fef08a';
+          ctx.fillStyle = pal?.thwipFill || '#fef08a';
           ctx.fillText('THWIP!', 0, 0);
           ctx.restore();
         }
