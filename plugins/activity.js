@@ -30,6 +30,28 @@ function readHidIdleSeconds() {
   });
 }
 
+function readFrontmostAppMac() {
+  return new Promise((resolve) => {
+    execFile('/usr/bin/lsappinfo', ['front'], { timeout: 1000 }, (err, stdout) => {
+      const asn = !err && stdout ? stdout.trim() : '';
+      if (!asn) return resolve(null);
+      execFile('/usr/bin/lsappinfo', ['info', asn], { timeout: 1000 }, (err2, info) => {
+        if (err2 || !info) return resolve(null);
+        const nameMatch =
+          info.match(/^\s*"([^"]+)"/) ||
+          info.match(/"LSDisplayName"\s*=\s*"([^"]+)"/);
+        const bundleMatch =
+          info.match(/bundleID="([^"]+)"/i) ||
+          info.match(/"CFBundleIdentifier"\s*=\s*"([^"]+)"/);
+        const appName = nameMatch ? nameMatch[1] : '';
+        const bundleId = bundleMatch ? bundleMatch[1] : '';
+        if (!appName && !bundleId) return resolve(null);
+        resolve({ appName, bundleId });
+      });
+    });
+  });
+}
+
 module.exports = {
   name: 'activity',
 
@@ -56,10 +78,16 @@ module.exports = {
         const asleep = idleSeconds > napSec;
         const now = Date.now();
 
-        // Only query AeroSpace when the user is active and at most every 3s.
-        if (!asleep && now - this._lastAppCheck >= 3000 && ctx.aerospace?.isLikelyRunning()) {
+        // Query AeroSpace if running, otherwise fall back to macOS lsappinfo (no permissions needed).
+        if (!asleep && now - this._lastAppCheck >= 3000) {
           this._lastAppCheck = now;
-          const focused = await ctx.aerospace.getFocusedWindow();
+          let focused = null;
+          if (ctx.aerospace?.isLikelyRunning()) {
+            focused = await ctx.aerospace.getFocusedWindow();
+          }
+          if (!focused && process.platform === 'darwin') {
+            focused = await readFrontmostAppMac();
+          }
           if (this._destroyed) return;
           if (focused) {
             const label = focused.appName || focused.bundleId || '';
