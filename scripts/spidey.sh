@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-LABEL="com.priyanshu.desktop-buddy"
+LABEL="com.spidey.desktop-buddy"
 UID_NUM="$(id -u)"
 PLIST="$HOME/Library/LaunchAgents/${LABEL}.plist"
 APP_DIR="$(cd "$(dirname "$0")/.." && pwd)"

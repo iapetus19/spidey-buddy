@@ -8,5 +8,12 @@
   },
   "devDependencies": {
     "electron": "^45.0.0"
+  },
+  "description": "Chibi Spider-Man macOS desktop companion with Pomodoro focus, web-snag drop shelf, 20 suits, Spotify, and local AI.",
+  "license": "MIT",
+  "homepage": "https://github.com/iapetus19/spidey-buddy#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/iapetus19/spidey-buddy.git"
   }
 }
