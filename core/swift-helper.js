@@ -9,8 +9,45 @@ function hasSwiftCompiler() {
   return fs.existsSync(SWIFTC);
 }
 
+function isExecutable(filePath) {
+  try {
+    fs.accessSync(filePath, fs.constants.X_OK);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function resolvePrebuiltHelper(sourcePath, binaryName) {
+  // 1. Packaged .app Resources (extraResources -> helpers-bin/)
+  if (process.resourcesPath) {
+    const packagedBin = path.join(process.resourcesPath, 'helpers-bin', binaryName);
+    if (isExecutable(packagedBin)) return packagedBin;
+  }
+
+  // 2. Local pre-compiled helpers/bin/ (use if newer than source, or if source is absent)
+  if (sourcePath) {
+    const localBin = path.join(path.dirname(sourcePath), 'bin', binaryName);
+    if (isExecutable(localBin)) {
+      if (!fs.existsSync(sourcePath)) return localBin;
+      try {
+        const srcStat = fs.statSync(sourcePath);
+        const binStat = fs.statSync(localBin);
+        if (binStat.mtimeMs >= srcStat.mtimeMs) return localBin;
+      } catch {
+        return localBin;
+      }
+    }
+  }
+
+  return null;
+}
+
 function ensureCompiledHelper(sourcePath, binaryName, userDataPath) {
-  if (!hasSwiftCompiler() || !fs.existsSync(sourcePath) || !userDataPath) {
+  const prebuilt = resolvePrebuiltHelper(sourcePath, binaryName);
+  if (prebuilt) return Promise.resolve(prebuilt);
+
+  if (!hasSwiftCompiler() || !sourcePath || !fs.existsSync(sourcePath) || !userDataPath) {
     return Promise.resolve(null);
   }
 
@@ -53,4 +90,4 @@ function ensureCompiledHelper(sourcePath, binaryName, userDataPath) {
   return job;
 }
 
-module.exports = { hasSwiftCompiler, ensureCompiledHelper };
+module.exports = { hasSwiftCompiler, resolvePrebuiltHelper, ensureCompiledHelper };
